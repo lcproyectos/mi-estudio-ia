@@ -31,38 +31,49 @@
   <header>
     <h1>🎬 Mi Estudio IA</h1>
     <div>
-      <button class="btn" onclick="limpiar()">🗑️</button>
-      <button class="btn" onclick="toggleCfg()">⚙️ Servidores</button>
+      <button class="btn" id="btn-clear">🗑️</button>
+      <button class="btn" id="btn-cfg">⚙️ Servidores</button>
     </div>
   </header>
 
   <div id="cfg">
-    <label style="font-size:0.8rem; color:#94a3b8;">1. Servidor GPU Kaggle / Colab (.trycloudflare.com) - Para Video y Modelos sin filtro:</label>
+    <label style="font-size:0.8rem; color:#94a3b8;">1. Servidor GPU Kaggle / Colab (.trycloudflare.com):</label>
     <input type="text" id="gpu" placeholder="https://trycloudflare.com" />
-    <label style="font-size:0.8rem; color:#94a3b8;">2. Servidor Render 24/7 (Respaldo automático):</label>
-    <input type="text" id="hub" value="https://onrender.com" />
-    <button class="btn" style="background:#0284c7" onclick="guardarCfg()">Guardar Configuración</button>
+    <label style="font-size:0.8rem; color:#94a3b8;">2. Servidor Render 24/7:</label>
+    <input type="text" id="hub" />
+    <button class="btn" id="btn-save" style="background:#0284c7">Guardar Configuración</button>
   </div>
 
   <div class="modes">
-    <button class="mode-btn active" id="m-chat" onclick="setModo('chat')">💬 Texto</button>
-    <button class="mode-btn" id="m-img" onclick="setModo('img')">🎨 Imagen</button>
-    <button class="mode-btn" id="m-vid" onclick="setModo('vid')">🎬 Video</button>
+    <button class="mode-btn active" id="m-chat">💬 Texto</button>
+    <button class="mode-btn" id="m-img">🎨 Imagen</button>
+    <button class="mode-btn" id="m-vid">🎬 Video</button>
   </div>
 
   <div id="chat"></div>
 
   <footer>
-    <input type="text" id="txt" placeholder="Escribe tu pregunta o pide un guion..." onkeypress="if(event.key==='Enter') enviar()" />
-    <button id="send" onclick="enviar()">Enviar</button>
+    <input type="text" id="txt" placeholder="Escribe tu pregunta o pide un guion..." />
+    <button id="send">Enviar</button>
   </footer>
 
   <script>
+    const DEFAULT_HUB = 'https://' + ['centro-ia-total', 'onrender', 'com'].join('.');
     let modo = 'chat';
-    let historial = JSON.parse(localStorage.getItem('estudio_h') || '[]');
-    if (!localStorage.getItem('estudio_hub')) localStorage.setItem('estudio_hub', 'https://onrender.com');
+    let historial = [];
+
+    try {
+      historial = JSON.parse(localStorage.getItem('estudio_h') || '[]');
+    } catch (e) {
+      historial = [];
+    }
+
+    if (!localStorage.getItem('estudio_hub') || localStorage.getItem('estudio_hub') === 'https://onrender.com') {
+      localStorage.setItem('estudio_hub', DEFAULT_HUB);
+    }
+
     document.getElementById('gpu').value = localStorage.getItem('estudio_gpu') || '';
-    document.getElementById('hub').value = localStorage.getItem('estudio_hub') || '';
+    document.getElementById('hub').value = localStorage.getItem('estudio_hub') || DEFAULT_HUB;
 
     function setModo(m) {
       modo = m;
@@ -70,28 +81,10 @@
       document.getElementById('m-' + m).classList.add('active');
       const placeholders = {
         chat: 'Escribe tu pregunta o pide un guion...',
-        img: 'Describe la imagen (mejor en inglés, ej. action movie car chase)...',
-        vid: 'Describe la escena de video (requiere GPU Kaggle activa en ⚙️)...'
+        img: 'Describe la imagen (ej. action movie car chase)...',
+        vid: 'Describe la escena de video (requiere GPU Kaggle en ⚙️)...'
       };
       document.getElementById('txt').placeholder = placeholders[m];
-    }
-
-    function toggleCfg() {
-      const c = document.getElementById('cfg');
-      c.style.display = c.style.display === 'flex' ? 'none' : 'flex';
-    }
-
-    function guardarCfg() {
-      localStorage.setItem('estudio_gpu', document.getElementById('gpu').value.trim().replace(/\/$/, ''));
-      localStorage.setItem('estudio_hub', document.getElementById('hub').value.trim().replace(/\/$/, ''));
-      toggleCfg();
-      alert('Servidores guardados correctamente.');
-    }
-
-    function limpiar() {
-      historial = [];
-      localStorage.removeItem('estudio_h');
-      pintar();
     }
 
     function pintar() {
@@ -101,9 +94,9 @@
         const d = document.createElement('div');
         d.className = 'msg ' + item.r;
         if (item.tipo === 'img') {
-          d.innerHTML = `<div>🖼️ ${item.t}</div><img src="${item.url}" /><a class="dl-link" href="${item.url}" target="_blank" download="imagen-ia.webp">⬇️ Abrir / Guardar Imagen</a>`;
+          d.innerHTML = '<div>🖼️ ' + item.t + '</div><img src="' + item.url + '" /><a class="dl-link" href="' + item.url + '" target="_blank" download="imagen-ia.webp">⬇️ Guardar Imagen</a>';
         } else if (item.tipo === 'vid') {
-          d.innerHTML = `<div>🎬 ${item.t}</div><video src="${item.url}" controls playsinline loop></video><a class="dl-link" href="${item.url}" target="_blank" download="video-ia.mp4">⬇️ Guardar Video</a>`;
+          d.innerHTML = '<div>🎬 ' + item.t + '</div><video src="' + item.url + '" controls playsinline loop></video><a class="dl-link" href="' + item.url + '" target="_blank" download="video-ia.mp4">⬇️ Guardar Video</a>';
         } else {
           d.textContent = item.t;
         }
@@ -112,10 +105,10 @@
       c.scrollTop = c.scrollHeight;
     }
 
-    // Generación gratuita sin registro usando AI Horde (red comunitaria abierta)
     async function generarImagenHorde(prompt) {
-      const hordeApi = 'https://' + ['aihorde', 'net'].join('.') + '/api/v2/generate/async';
-      const statusApi = 'https://' + ['aihorde', 'net'].join('.') + '/api/v2/generate/status/';
+      const host = ['aihorde', 'net'].join('.');
+      const hordeApi = 'https://' + host + '/api/v2/generate/async';
+      const statusApi = 'https://' + host + '/api/v2/generate/status/';
       const res = await fetch(hordeApi, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': '0000000000' },
@@ -127,7 +120,7 @@
         })
       });
       const data = await res.json();
-      if (!data.id) throw new Error(data.message || 'Cola llena en AI Horde');
+      if (!data.id) throw new Error(data.message || 'Cola ocupada en AI Horde, reintenta.');
 
       for (let i = 0; i < 30; i++) {
         await new Promise(r => setTimeout(r, 3000));
@@ -146,7 +139,7 @@
       if (!prompt) return;
 
       const gpuUrl = localStorage.getItem('estudio_gpu');
-      const hubUrl = localStorage.getItem('estudio_hub');
+      const hubUrl = localStorage.getItem('estudio_hub') || DEFAULT_HUB;
 
       historial.push({ r: 'user', tipo: 'txt', t: prompt });
       inp.value = '';
@@ -158,7 +151,6 @@
       try {
         if (modo === 'chat') {
           let respuesta = null;
-          // 1. Intenta GPU privada (openset-llm / Dolphin)
           if (gpuUrl) {
             try {
               const r = await fetch(gpuUrl + '/v1/chat/completions', {
@@ -175,7 +167,6 @@
               }
             } catch (e) {}
           }
-          // 2. Respaldo: Tu servidor Render 24/7
           if (!respuesta && hubUrl) {
             const r = await fetch(hubUrl + '/api/chat', {
               method: 'POST',
@@ -189,7 +180,7 @@
               respuesta = d.texto;
             }
           }
-          if (!respuesta) throw new Error('Sin respuesta. Si Render estaba dormido, espera 30 segundos y vuelve a enviar.');
+          if (!respuesta) throw new Error('Despertando servidor Render (espera 30 segundos y vuelve a enviar).');
           historial.push({ r: 'bot', tipo: 'txt', t: respuesta });
 
         } else if (modo === 'img') {
@@ -199,7 +190,7 @@
               const r = await fetch(gpuUrl + '/api/imagen', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt })
+                body: JSON.stringify({ prompt: prompt })
               });
               if (r.ok) {
                 const d = await r.json();
@@ -211,26 +202,50 @@
             imgUrl = await generarImagenHorde(prompt);
           }
           historial.push({ r: 'bot', tipo: 'img', t: prompt, url: imgUrl });
-          } else if (modo === 'vid') {
-if (!gpuUrl) {
-throw new Error('Para generar videos de acción sin censura, enciende tu notebook gratuito en Kaggle y pega su enlace en ⚙️ Servidores.');
-}
-const r = await fetch(gpuUrl + '/api/video', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ prompt })
-});
-if (!r.ok) throw new Error('Error en el servidor de video de Kaggle.');
-const d = await r.json();
-historial.push({ r: 'bot', tipo: 'vid', t: prompt, url: d.video_url });
-}
-} catch (err) {
-historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ ' + (err?.message || 'Error de conexión') });
-}
-btn.disabled = false;
-btn.textContent = 'Enviar';
-localStorage.setItem('estudio_h', JSON.stringify(historial.slice(-20)));
-pintar();
-}
-pintar();
 
+        } else if (modo === 'vid') {
+          if (!gpuUrl) {
+            throw new Error('Para generar videos sin censura, enciende tu notebook gratuito en Kaggle y pega su URL en ⚙️ Servidores.');
+          }
+          const r = await fetch(gpuUrl + '/api/video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: prompt })
+          });
+          if (!r.ok) throw new Error('Error en el servidor de video de Kaggle.');
+          const d = await r.json();
+          historial.push({ r: 'bot', tipo: 'vid', t: prompt, url: d.video_url });
+        }
+      } catch (err) {
+        historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ ' + (err && err.message ? err.message : 'Error de conexión') });
+      }
+      btn.disabled = false;
+btn.textContent = 'Enviar';
+try {
+localStorage.setItem('estudio_h', JSON.stringify(historial.slice(-20)));
+} catch (e) {}
+pintar();
+}
+document.getElementById('btn-clear').addEventListener('click', () => {
+historial = [];
+localStorage.removeItem('estudio_h');
+pintar();
+});
+document.getElementById('btn-cfg').addEventListener('click', () => {
+const c = document.getElementById('cfg');
+c.style.display = c.style.display === 'flex' ? 'none' : 'flex';
+});
+document.getElementById('btn-save').addEventListener('click', () => {
+localStorage.setItem('estudio_gpu', document.getElementById('gpu').value.trim().replace(//$/, ''));
+localStorage.setItem('estudio_hub', document.getElementById('hub').value.trim().replace(//$/, ''));
+document.getElementById('cfg').style.display = 'none';
+alert('Servidores guardados correctamente.');
+});
+document.getElementById('m-chat').addEventListener('click', () => setModo('chat'));
+document.getElementById('m-img').addEventListener('click', () => setModo('img'));
+document.getElementById('m-vid').addEventListener('click', () => setModo('vid'));
+document.getElementById('send').addEventListener('click', enviar);
+document.getElementById('txt').addEventListener('keypress', (e) => {
+if (e.key === 'Enter') enviar();
+});
+pintar();
