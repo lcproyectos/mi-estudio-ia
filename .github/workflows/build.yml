@@ -26,10 +26,10 @@ jobs:
       - name: Instalar y preparar Android
         run: |
           npm install --legacy-peer-deps
-          npx cap add android
-          npx cap sync
           sed -i "s|__GROQ_KEY__|${{ secrets.GROQ_API_KEY }}|g" www/index.html
           sed -i "s|__OR_KEY__|${{ secrets.OPENROUTER_API_KEY }}|g" www/index.html
+          npx cap add android
+          npx cap sync
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>/' android/app/src/main/AndroidManifest.xml
 
       - name: Compilar APK
