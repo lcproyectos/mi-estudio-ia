@@ -1,0 +1,42 @@
+name: Compilar APK Mi Estudio IA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Instalar dependencias y crear Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Subir APK listo
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mi-Estudio-IA-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
