@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mi Estudio IA</title>
+  <script src="https://puter.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #090d16; color: #f8fafc; display: flex; flex-direction: column; height: 100dvh; }
+    header { background: #1e293b; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1.05rem; color: #38bdf8; }
+    .btn { background: #334155; color: #fff; border: none; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+    #cfg { display: none; background: #1e293b; padding: 12px; flex-direction: column; gap: 8px; border-bottom: 1px solid #334155; }
+    #cfg input { padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; }
+    .modes { display: flex; gap: 6px; padding: 8px 12px; background: #111827; border-bottom: 1px solid #1f2937; }
+    .mode-btn { flex: 1; padding: 8px; border: 1px solid #374151; background: #1f2937; color: #9ca3af; border-radius: 8px; font-weight: bold; font-size: 0.85rem; }
+    .mode-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 88%; padding: 10px 14px; border-radius: 12px; font-size: 0.95rem; white-space: pre-wrap; line-height: 1.4; }
+    .user { background: #0284c7; align-self: flex-end; }
+    .bot { background: #1e293b; align-self: flex-start; border: 1px solid #334155; }
+    .bot img, .bot video { width: 100%; border-radius: 8px; margin-top: 8px; display: block; }
+    .dl-link { display: inline-block; margin-top: 8px; background: #10b981; color: #064e3b; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-weight: bold; font-size: 0.8rem; }
+    footer { background: #1e293b; padding: 10px; display: flex; gap: 8px; border-top: 1px solid #334155; }
+    #txt { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid #475569; background: #0f172a; color: #fff; outline: none; font-size: 1rem; }
+    #send { background: #38bdf8; color: #0f172a; border: none; padding: 0 18px; border-radius: 20px; font-weight: bold; }
+    #send:disabled { opacity: 0.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎬 Mi Estudio IA</h1>
+    <div>
+      <button class="btn" onclick="limpiar()">🗑️</button>
+      <button class="btn" onclick="toggleCfg()">⚙️ GPU</button>
+    </div>
+  </header>
+
+  <div id="cfg">
+    <label style="font-size:0.8rem; color:#94a3b8;">Opcional: URL de tu servidor Kaggle / Colab (.trycloudflare.com):</label>
+    <input type="text" id="gpu" placeholder="https://trycloudflare.com" />
+    <button class="btn" style="background:#0284c7" onclick="guardarCfg()">Guardar Servidor Privado</button>
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn active" id="m-chat" onclick="setModo('chat')">💬 Texto</button>
+    <button class="mode-btn" id="m-img" onclick="setModo('img')">🎨 Imagen</button>
+    <button class="mode-btn" id="m-vid" onclick="setModo('vid')">🎬 Video</button>
+  </div>
+
+  <div id="chat"></div>
+
+  <footer>
+    <input type="text" id="txt" placeholder="Escribe tu idea o escena..." onkeypress="if(event.key==='Enter') enviar()" />
+    <button id="send" onclick="enviar()">Enviar</button>
+  </footer>
+
+  <script>
+    let modo = 'chat';
+    let historial = JSON.parse(localStorage.getItem('estudio_h') || '[]');
+    document.getElementById('gpu').value = localStorage.getItem('estudio_gpu') || '';
+
+    function setModo(m) {
+      modo = m;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('m-' + m).classList.add('active');
+      const placeholders = {
+        chat: 'Escribe tu pregunta o pide un guion...',
+        img: 'Describe la imagen que quieres crear...',
+        vid: 'Describe la escena de video (ej. persecución de autos)...'
+      };
+      document.getElementById('txt').placeholder = placeholders[m];
+    }
+
+    function toggleCfg() {
+      const c = document.getElementById('cfg');
+      c.style.display = c.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function guardarCfg() {
+      const url = document.getElementById('gpu').value.trim().replace(/\/$/, '');
+      localStorage.setItem('estudio_gpu', url);
+      toggleCfg();
+      alert(url ? 'Servidor GPU privado guardado.' : 'Usando motores gratuitos en la nube.');
+    }
+
+    function limpiar() {
+      historial = [];
+      localStorage.removeItem('estudio_h');
+      pintar();
+    }
+
+    function pintar() {
+      const c = document.getElementById('chat');
+      c.innerHTML = '';
+      historial.forEach(item => {
+        const d = document.createElement('div');
+        d.className = 'msg ' + item.r;
+        if (item.tipo === 'img') {
+          d.innerHTML = `<div>🖼️ ${item.t}</div><img src="${item.url}" /><a class="dl-link" href="${item.url}" download="imagen-ia.png">⬇️ Guardar Imagen</a>`;
+        } else if (item.tipo === 'vid') {
+          d.innerHTML = `<div>🎬 ${item.t}</div><video src="${item.url}" controls playsinline loop></video><a class="dl-link" href="${item.url}" download="video-ia.mp4">⬇️ Guardar Video</a>`;
+        } else {
+          d.textContent = item.t;
+        }
+        c.appendChild(d);
+      });
+      c.scrollTop = c.scrollHeight;
+    }
+
+    async function enviar() {
+      const inp = document.getElementById('txt');
+      const btn = document.getElementById('send');
+      const prompt = inp.value.trim();
+      if (!prompt) return;
+
+      const gpuUrl = localStorage.getItem('estudio_gpu');
+      historial.push({ r: 'user', tipo: 'txt', t: prompt });
+      inp.value = '';
+      pintar();
+
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      try {
+        if (modo === 'chat') {
+          let respuesta = null;
+          // 1. Intenta primero tu GPU privada (openset-llm / Dolphin) si la configuraste
+          if (gpuUrl) {
+            try {
+              const r = await fetch(gpuUrl + '/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  model: 'openset-llm',
+                  messages: [{ role: 'system', content: 'Eres un asistente experto y directo. Responde en español.' }, { role: 'user', content: prompt }]
+                })
+              });
+              if (r.ok) {
+                const d = await r.json();
+                respuesta = d.choices?.[0]?.message?.content;
+              }
+            } catch (e) {}
+          }
+          // 2. Si no hay GPU privada, usa Puter.js gratis sin API Key
+          if (!respuesta) {
+            const respPuter = await puter.ai.chat(prompt);
+            respuesta = respPuter?.message?.content || String(respPuter);
+          }
+          historial.push({ r: 'bot', tipo: 'txt', t: respuesta });
+
+        } else if (modo === 'img') {
+          const imgEl = await puter.ai.txt2img(prompt);
+          historial.push({ r: 'bot', tipo: 'img', t: prompt, url: imgEl.src });
+
+        } else if (modo === 'vid') {
+          const vidEl = await puter.ai.txt2vid(prompt);
+          historial.push({ r: 'bot', tipo: 'vid', t: prompt, url: vidEl.src });
+        }
+      } catch (err) {
+        historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ Error al generar: ' + (err?.message || 'Inicia sesión gratuita en Puter cuando te lo pida la ventana.') });
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Enviar';
+      localStorage.setItem('estudio_h', JSON.stringify(historial.slice(-20)));
+      pintar();
+    }
+
+    pintar();
+  </script>
+</body>
+</html>
