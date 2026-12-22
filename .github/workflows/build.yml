@@ -9,23 +9,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar código
+      - name: Descargar codigo
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
+      - name: Configurar Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Configurar Java 17
+      - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Instalar dependencias y crear Android
+      - name: Instalar y preparar Android
         run: |
-          --legacy-peer-deps
+          npm install --legacy-peer-deps
           npx cap add android
           npx cap sync
           sed -i "s|__GROQ_KEY__|${{ secrets.GROQ_API_KEY }}|g" www/index.html
@@ -38,7 +38,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Subir APK listo
+      - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: Mi-Estudio-IA-APK
