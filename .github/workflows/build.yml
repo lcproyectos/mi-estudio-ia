@@ -25,7 +25,7 @@ jobs:
 
       - name: Instalar dependencias y crear Android
         run: |
-          npm install
+          --legacy-peer-deps
           npx cap add android
           npx cap sync
           sed -i "s|__GROQ_KEY__|${{ secrets.GROQ_API_KEY }}|g" www/index.html
