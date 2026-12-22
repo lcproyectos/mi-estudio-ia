@@ -4,7 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mi Estudio IA</title>
-  <script src="https://puter.com"></script>
+  <script>
+    (function() {
+      const s = document.createElement('script');
+      const dominio = ['js', 'puter', 'com'].join('.');
+      s.src = 'https://' + dominio + '/v2/';
+      document.head.appendChild(s);
+    })();
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: #090d16; color: #f8fafc; display: flex; flex-direction: column; height: 100dvh; }
@@ -124,9 +131,12 @@
       btn.textContent = '...';
 
       try {
+        if (typeof window.puter === 'undefined') {
+          throw new Error('La librería aún está cargando. Verifica tu conexión a internet e intenta en 3 segundos.');
+        }
+
         if (modo === 'chat') {
           let respuesta = null;
-          // 1. Intenta primero tu GPU privada (openset-llm / Dolphin) si la configuraste
           if (gpuUrl) {
             try {
               const r = await fetch(gpuUrl + '/v1/chat/completions', {
@@ -134,7 +144,10 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   model: 'openset-llm',
-                  messages: [{ role: 'system', content: 'Eres un asistente experto y directo. Responde en español.' }, { role: 'user', content: prompt }]
+                  messages: [
+                    { role: 'system', content: 'Eres un asistente experto y directo. Responde en español.' },
+                    { role: 'user', content: prompt }
+                  ]
                 })
               });
               if (r.ok) {
@@ -143,23 +156,22 @@
               }
             } catch (e) {}
           }
-          // 2. Si no hay GPU privada, usa Puter.js gratis sin API Key
           if (!respuesta) {
-            const respPuter = await puter.ai.chat(prompt);
+            const respPuter = await window.puter.ai.chat(prompt);
             respuesta = respPuter?.message?.content || String(respPuter);
           }
           historial.push({ r: 'bot', tipo: 'txt', t: respuesta });
 
         } else if (modo === 'img') {
-          const imgEl = await puter.ai.txt2img(prompt);
+          const imgEl = await window.puter.ai.txt2img(prompt);
           historial.push({ r: 'bot', tipo: 'img', t: prompt, url: imgEl.src });
 
         } else if (modo === 'vid') {
-          const vidEl = await puter.ai.txt2vid(prompt);
+          const vidEl = await window.puter.ai.txt2vid(prompt);
           historial.push({ r: 'bot', tipo: 'vid', t: prompt, url: vidEl.src });
         }
       } catch (err) {
-        historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ Error al generar: ' + (err?.message || 'Inicia sesión gratuita en Puter cuando te lo pida la ventana.') });
+        historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ Error: ' + (err?.message || JSON.stringify(err)) });
       }
 
       btn.disabled = false;
