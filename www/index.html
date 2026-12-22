@@ -82,7 +82,7 @@ button#s:disabled{opacity:0.5}
 </footer>
 <script>
 window.onerror=function(msg,url,line){alert("Error en línea "+line+": "+msg)};
-const GK="__GROQ_KEY__",OK="__OR_KEY__",Z=0;
+const GK="CLAVEGROQ",OK="CLAVEOR",Z=0;
 const HORDE='https://'+['aihorde','net'].join('.')+'/api/v2/generate/';
 let m='chat',vozOn=true,caraOn=false,adjunto=null,h=[];
 try{h=JSON.parse(localStorage.getItem('h')||'[]')}catch(e){h=[]}
@@ -201,12 +201,12 @@ async function pedirTexto(p,adj){
   if(g&&(modoSel=='auto'||modoSel=='gpu')){
     try{let r=await fetch(g+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openset-llm',messages:msgs})});if(r.ok)return(await r.json()).choices[Z].message.content}catch(e){}
   }
-  if(GK&&!GK.startsWith('__')&&(modoSel=='auto'||modoSel=='groq')){
-try{const mG=(adj&&adj.tipo=='img')?'llama-3.2-11b-vision-preview':'llama-3.3-70b-versatile';let r=await fetch('https://'+['api','groq','com'].join('.')+'/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+GK},body:JSON.stringify({model:mG,messages:msgs})});if(r.ok)return(await r.json()).choices[Z].message.content}catch(e){}
-}
-if(OK&&!OK.startsWith('__')&&(modoSel=='auto'||modoSel=='or')){
-try{let r=await fetch('https://'+['openrouter','ai'].join('.')+'/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OK},body:JSON.stringify({model:'meta-llama/llama-3.3-70b-instruct:free',messages:msgs})});if(r.ok)return(await r.json()).choices[Z].message.content}catch(e){}
-}
+  if(GK&&GK!=="CLAVEGROQ"&&(modoSel=='auto'||modoSel=='groq')){
+    try{const mG=(adj&&adj.tipo=='img')?'llama-3.2-11b-vision-preview':'llama-3.3-70b-versatile';let r=await fetch('https://'+['api','groq','com'].join('.')+'/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+GK},body:JSON.stringify({model:mG,messages:msgs})});if(r.ok)return(await r.json()).choices[Z].message.content}catch(e){}
+  }
+  if(OK&&OK!=="CLAVEOR"&&(modoSel=='auto'||modoSel=='or')){
+    try{let r=await fetch('https://'+['openrouter','ai'].join('.')+'/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OK},body:JSON.stringify({model:'meta-llama/llama-3.3-70b-instruct:free',messages:msgs})});if(r.ok)return(await r.json()).choices[Z].message.content}catch(e){}
+  } 
 let r=await fetch(HORDE+'text/async',{method:'POST',headers:{'Content-Type':'application/json','apikey':'0000000000'},body:JSON.stringify({prompt:'Usuario: '+p+'\nAsistente:',params:{max_length:300}})}).then(x=>x.json());
 if(!r.id)throw new Error('Servidores ocupados, reintenta');
 for(let i=0;i<25;i++){await new Promise(z=>setTimeout(z,2200));let c=await fetch(HORDE+'text/status/'+r.id).then(x=>x.json());if(c.done&&c.generations&&c.generations[Z])return c.generations[Z].text.trim()}
