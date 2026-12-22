@@ -1,0 +1,8 @@
+{
+  "appId": "com.miestudio.ia",
+  "appName": "Mi Estudio IA",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}
