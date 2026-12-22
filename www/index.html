@@ -127,19 +127,22 @@ function limpiarAdj(){
   document.getElementById('file-in').value='';
   document.getElementById('adj-bar').style.display='none';
 }
-async function hablar(txt){
+function hablar(txt){
   if(!vozOn)return;
-  const limpio=txt.replace(/[*#_`]/g,'');
-  const TTS=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.TextToSpeech;
-  if(TTS){
-    try{
-      setExp('hablando','Hablando...');
-      await TTS.speak({text:limpio,lang:'es-ES',rate:1.05});
-      setExp('','Listo');
-      if(caraOn&&m=='chat')setTimeout(escuchar,400);
-      return;
-    }catch(e){}
-  }
+  const limpio=txt.replace(/[*#_`]/g,'').slice(0,180);
+  const ttsHost=['translate','google','com'].join('.');
+  const audioUrl='https://'+ttsHost+'/translate_tts?ie=UTF-8&tl=es&client=tw-ob&q='+encodeURIComponent(limpio);
+  const a=new Audio(audioUrl);
+  setExp('hablando','Hablando...');
+  a.onended=()=>{
+    setExp('','Listo');
+    if(caraOn&&m=='chat')setTimeout(escuchar,400);
+  };
+  a.onerror=()=>{
+    setExp('','Listo');
+    if(caraOn&&m=='chat')setTimeout(escuchar,400);
+  };
+  a.play().catch(()=>{setExp('','Listo')});
 }
   if(window.speechSynthesis){
     speechSynthesis.cancel();
