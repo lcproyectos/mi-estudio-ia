@@ -140,6 +140,7 @@ async function hablar(txt){
       return;
     }catch(e){}
   }
+}
   if(window.speechSynthesis){
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(limpio);
