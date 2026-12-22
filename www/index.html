@@ -105,7 +105,7 @@ function setM(x){
 }
 
 function leerArchivo(inp){
-  const f=inp.files[0];if(!f)return;
+  const f=inp.files.at(0);if(!f)return;
   const r=new FileReader();
   if(f.type.startsWith('image/')){
     r.onload=()=>{adjunto={tipo:'img',data:r.result,nombre:f.name};adj-bar.style.display='flex';document.getElementById('adj-name').textContent='🖼️ '+f.name};
@@ -134,7 +134,7 @@ function escuchar(){
   const rec=new SR();rec.lang='es-CL';
   rec.onstart=()=>setExp('escuchando','Escuchando...');
   rec.onerror=()=>setExp('','Toca 🎙️');
-  rec.onresult=(e)=>{t.value=e.results[0][0].transcript;go()};
+  rec.onresult=(e)=>{t.value=e.results.at(0).at(0).transcript;go()};
   rec.start();
 }
 
@@ -164,7 +164,7 @@ async function pedirTexto(p,adj){
   if(g&&(modoSel=='auto'||modoSel=='gpu')){
     try{
       let r=await fetch(g+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openset-llm',messages:msgs})});
-      if(r.ok)return(await r.json()).choices[0].message.content;
+      if(r.ok)return(await r.json()).choices.at(0).message.content;
     }catch(e){}
   }
 
@@ -173,25 +173,25 @@ async function pedirTexto(p,adj){
       const mGroq=(adj&&adj.tipo=='img')?'llama-3.2-11b-vision-preview':'llama-3.3-70b-versatile';
       const urlGroq='https://'+['api','groq','com'].join('.')+'/openai/v1/chat/completions';
 let r=await fetch(urlGroq,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+GK},body:JSON.stringify({model:mGroq,messages:msgs})});
-if(r.ok)return(await r.json()).choices[0].message.content;
+if(r.ok)return(await r.json()).choices.at(0).message.content;
 }catch(e){}
 }
 if(OK&&!OK.startsWith('__')&&(modoSel=='auto'||modoSel=='or')){
 try{
 const urlOR='https://'+['openrouter','ai'].join('.')+'/api/v1/chat/completions';
 let r=await fetch(urlOR,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OK},body:JSON.stringify({model:'meta-llama/llama-3.3-70b-instruct:free',messages:msgs})});
-if(r.ok)return(await r.json()).choices[0].message.content;
+if(r.ok)return(await r.json()).choices.at(0).message.content;
 }catch(e){}
 }
 let r=await fetch(HORDE+'text/async',{method:'POST',headers:{'Content-Type':'application/json','apikey':'0000000000'},body:JSON.stringify({prompt:'Usuario: '+p+'\nAsistente:',params:{max_length:300}})}).then(x=>x.json());
 if(!r.id)throw new Error('Servidores ocupados, reintenta');
-for(let i=0;i<25;i++){await new Promise(z=>setTimeout(z,2200));let c=await fetch(HORDE+'text/status/'+r.id).then(x=>x.json());if(c.done&&c.generations?.[0])return c.generations[0].text.trim()}
+for(let i=0;i<25;i++){await new Promise(z=>setTimeout(z,2200));let c=await fetch(HORDE+'text/status/'+r.id).then(x=>x.json());if(c.done&&c.generations&&c.generations.at(0))return c.generations.at(0).text.trim()}
 throw new Error('Tiempo agotado');
 }
 async function hordeImg(p){
 let r=await fetch(HORDE+'async',{method:'POST',headers:{'Content-Type':'application/json','apikey':'0000000000'},body:JSON.stringify({prompt:p,nsfw:true,censor_nsfw:false,models:["AlbedoBase XL (SDXL)","Deliberate","stable_diffusion"],params:{width:512,height:512,steps:15,sampler_name:"k_euler"}})}).then(x=>x.json());
 if(!r.id)throw new Error(r.message||'Cola llena');
-for(let i=0;i<45;i++){await new Promise(z=>setTimeout(z,3000));let c=await fetch(HORDE+'status/'+r.id).then(x=>x.json());if(c.done&&c.generations?.[0])return c.generations[0].img}
+for(let i=0;i<45;i++){await new Promise(z=>setTimeout(z,3000));let c=await fetch(HORDE+'status/'+r.id).then(x=>x.json());if(c.done&&c.generations&&c.generations.at(0))return c.generations.at(0).img}
 throw new Error('Tiempo agotado');
 }
 async function go(){
