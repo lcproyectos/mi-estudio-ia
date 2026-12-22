@@ -127,19 +127,49 @@ function limpiarAdj(){
   document.getElementById('file-in').value='';
   document.getElementById('adj-bar').style.display='none';
 }
-function hablar(txt){
-  if(!vozOn||!window.speechSynthesis)return;
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(txt.replace(/[*#_`]/g,''));
-  u.lang='es-ES';u.rate=1.05;
-  u.onstart=()=>setExp('hablando','Hablando...');
-  u.onend=()=>{setExp('','Listo');if(caraOn&&m=='chat')setTimeout(escuchar,600)};
-  speechSynthesis.speak(u);
+async function hablar(txt){
+  if(!vozOn)return;
+  const limpio=txt.replace(/[*#_`]/g,'');
+  const TTS=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.TextToSpeech;
+  if(TTS){
+    try{
+      setExp('hablando','Hablando...');
+      await TTS.speak({text:limpio,lang:'es-ES',rate:1.05});
+      setExp('','Listo');
+      if(caraOn&&m=='chat')setTimeout(escuchar,400);
+      return;
+    }catch(e){}
+  }
+  if(window.speechSynthesis){
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(limpio);
+    u.lang='es-ES';u.rate=1.05;
+    u.onstart=()=>setExp('hablando','Hablando...');
+    u.onend=()=>{setExp('','Listo');if(caraOn&&m=='chat')setTimeout(escuchar,400)};
+    speechSynthesis.speak(u);
+  }
 }
-function escuchar(){
+
+async function escuchar(){
+  const SRN=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition;
+  if(SRN){
+    try{
+      await SRN.requestPermissions();
+      setExp('escuchando','Escuchando...');
+      const res=await SRN.start({language:'es-CL',maxResults:1,prompt:'Habla ahora...',partialResults:false,popup:false});
+      setExp('','Listo');
+      if(res&&res.matches&&res.matches[Z]){
+        document.getElementById('t').value=res.matches[Z];
+        go();
+      }
+      return;
+    }catch(e){
+      setExp('','Toca 🎙️');
+      return;
+    }
+  }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR)return alert('Usa el micrófono de tu teclado');
-  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(!SR)return alert('Micrófono disponible al compilar el APK');
   const rec=new SR();rec.lang='es-CL';
   rec.onstart=()=>setExp('escuchando','Escuchando...');
   rec.onerror=()=>setExp('','Toca 🎙️');
