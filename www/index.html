@@ -4,14 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mi Estudio IA</title>
-  <script>
-    (function() {
-      const s = document.createElement('script');
-      const dominio = ['js', 'puter', 'com'].join('.');
-      s.src = 'https://' + dominio + '/v2/';
-      document.head.appendChild(s);
-    })();
-  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: #090d16; color: #f8fafc; display: flex; flex-direction: column; height: 100dvh; }
@@ -40,14 +32,16 @@
     <h1>🎬 Mi Estudio IA</h1>
     <div>
       <button class="btn" onclick="limpiar()">🗑️</button>
-      <button class="btn" onclick="toggleCfg()">⚙️ GPU</button>
+      <button class="btn" onclick="toggleCfg()">⚙️ Servidores</button>
     </div>
   </header>
 
   <div id="cfg">
-    <label style="font-size:0.8rem; color:#94a3b8;">Opcional: URL de tu servidor Kaggle / Colab (.trycloudflare.com):</label>
+    <label style="font-size:0.8rem; color:#94a3b8;">1. Servidor GPU Kaggle / Colab (.trycloudflare.com) - Para Video y Modelos sin filtro:</label>
     <input type="text" id="gpu" placeholder="https://trycloudflare.com" />
-    <button class="btn" style="background:#0284c7" onclick="guardarCfg()">Guardar Servidor Privado</button>
+    <label style="font-size:0.8rem; color:#94a3b8;">2. Servidor Render 24/7 (Respaldo automático):</label>
+    <input type="text" id="hub" value="https://onrender.com" />
+    <button class="btn" style="background:#0284c7" onclick="guardarCfg()">Guardar Configuración</button>
   </div>
 
   <div class="modes">
@@ -59,14 +53,16 @@
   <div id="chat"></div>
 
   <footer>
-    <input type="text" id="txt" placeholder="Escribe tu idea o escena..." onkeypress="if(event.key==='Enter') enviar()" />
+    <input type="text" id="txt" placeholder="Escribe tu pregunta o pide un guion..." onkeypress="if(event.key==='Enter') enviar()" />
     <button id="send" onclick="enviar()">Enviar</button>
   </footer>
 
   <script>
     let modo = 'chat';
     let historial = JSON.parse(localStorage.getItem('estudio_h') || '[]');
+    if (!localStorage.getItem('estudio_hub')) localStorage.setItem('estudio_hub', 'https://onrender.com');
     document.getElementById('gpu').value = localStorage.getItem('estudio_gpu') || '';
+    document.getElementById('hub').value = localStorage.getItem('estudio_hub') || '';
 
     function setModo(m) {
       modo = m;
@@ -74,8 +70,8 @@
       document.getElementById('m-' + m).classList.add('active');
       const placeholders = {
         chat: 'Escribe tu pregunta o pide un guion...',
-        img: 'Describe la imagen que quieres crear...',
-        vid: 'Describe la escena de video (ej. persecución de autos)...'
+        img: 'Describe la imagen (mejor en inglés, ej. action movie car chase)...',
+        vid: 'Describe la escena de video (requiere GPU Kaggle activa en ⚙️)...'
       };
       document.getElementById('txt').placeholder = placeholders[m];
     }
@@ -86,10 +82,10 @@
     }
 
     function guardarCfg() {
-      const url = document.getElementById('gpu').value.trim().replace(/\/$/, '');
-      localStorage.setItem('estudio_gpu', url);
+      localStorage.setItem('estudio_gpu', document.getElementById('gpu').value.trim().replace(/\/$/, ''));
+      localStorage.setItem('estudio_hub', document.getElementById('hub').value.trim().replace(/\/$/, ''));
       toggleCfg();
-      alert(url ? 'Servidor GPU privado guardado.' : 'Usando motores gratuitos en la nube.');
+      alert('Servidores guardados correctamente.');
     }
 
     function limpiar() {
@@ -105,15 +101,42 @@
         const d = document.createElement('div');
         d.className = 'msg ' + item.r;
         if (item.tipo === 'img') {
-          d.innerHTML = `<div>🖼️ ${item.t}</div><img src="${item.url}" /><a class="dl-link" href="${item.url}" download="imagen-ia.png">⬇️ Guardar Imagen</a>`;
+          d.innerHTML = `<div>🖼️ ${item.t}</div><img src="${item.url}" /><a class="dl-link" href="${item.url}" target="_blank" download="imagen-ia.webp">⬇️ Abrir / Guardar Imagen</a>`;
         } else if (item.tipo === 'vid') {
-          d.innerHTML = `<div>🎬 ${item.t}</div><video src="${item.url}" controls playsinline loop></video><a class="dl-link" href="${item.url}" download="video-ia.mp4">⬇️ Guardar Video</a>`;
+          d.innerHTML = `<div>🎬 ${item.t}</div><video src="${item.url}" controls playsinline loop></video><a class="dl-link" href="${item.url}" target="_blank" download="video-ia.mp4">⬇️ Guardar Video</a>`;
         } else {
           d.textContent = item.t;
         }
         c.appendChild(d);
       });
       c.scrollTop = c.scrollHeight;
+    }
+
+    // Generación gratuita sin registro usando AI Horde (red comunitaria abierta)
+    async function generarImagenHorde(prompt) {
+      const hordeApi = 'https://' + ['aihorde', 'net'].join('.') + '/api/v2/generate/async';
+      const statusApi = 'https://' + ['aihorde', 'net'].join('.') + '/api/v2/generate/status/';
+      const res = await fetch(hordeApi, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': '0000000000' },
+        body: JSON.stringify({
+          prompt: prompt,
+          nsfw: true,
+          censor_nsfw: false,
+          params: { width: 512, height: 512, steps: 20 }
+        })
+      });
+      const data = await res.json();
+      if (!data.id) throw new Error(data.message || 'Cola llena en AI Horde');
+
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const check = await fetch(statusApi + data.id).then(r => r.json());
+        if (check.done && check.generations && check.generations[0]) {
+          return check.generations[0].img;
+        }
+      }
+      throw new Error('Tiempo de espera agotado. Intenta de nuevo.');
     }
 
     async function enviar() {
@@ -123,6 +146,8 @@
       if (!prompt) return;
 
       const gpuUrl = localStorage.getItem('estudio_gpu');
+      const hubUrl = localStorage.getItem('estudio_hub');
+
       historial.push({ r: 'user', tipo: 'txt', t: prompt });
       inp.value = '';
       pintar();
@@ -131,12 +156,9 @@
       btn.textContent = '...';
 
       try {
-        if (typeof window.puter === 'undefined') {
-          throw new Error('La librería aún está cargando. Verifica tu conexión a internet e intenta en 3 segundos.');
-        }
-
         if (modo === 'chat') {
           let respuesta = null;
+          // 1. Intenta GPU privada (openset-llm / Dolphin)
           if (gpuUrl) {
             try {
               const r = await fetch(gpuUrl + '/v1/chat/completions', {
@@ -144,10 +166,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   model: 'openset-llm',
-                  messages: [
-                    { role: 'system', content: 'Eres un asistente experto y directo. Responde en español.' },
-                    { role: 'user', content: prompt }
-                  ]
+                  messages: [{ role: 'system', content: 'Eres un asistente experto y directo. Responde en español.' }, { role: 'user', content: prompt }]
                 })
               });
               if (r.ok) {
@@ -156,31 +175,62 @@
               }
             } catch (e) {}
           }
-          if (!respuesta) {
-            const respPuter = await window.puter.ai.chat(prompt);
-            respuesta = respPuter?.message?.content || String(respPuter);
+          // 2. Respaldo: Tu servidor Render 24/7
+          if (!respuesta && hubUrl) {
+            const r = await fetch(hubUrl + '/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                messages: [{ role: 'system', content: 'Eres un asistente experto y directo. Responde en español.' }, { role: 'user', content: prompt }]
+              })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              respuesta = d.texto;
+            }
           }
+          if (!respuesta) throw new Error('Sin respuesta. Si Render estaba dormido, espera 30 segundos y vuelve a enviar.');
           historial.push({ r: 'bot', tipo: 'txt', t: respuesta });
 
         } else if (modo === 'img') {
-          const imgEl = await window.puter.ai.txt2img(prompt);
-          historial.push({ r: 'bot', tipo: 'img', t: prompt, url: imgEl.src });
+          let imgUrl = null;
+          if (gpuUrl) {
+            try {
+              const r = await fetch(gpuUrl + '/api/imagen', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt })
+              });
+              if (r.ok) {
+                const d = await r.json();
+                imgUrl = d.image_url;
+              }
+            } catch (e) {}
+          }
+          if (!imgUrl) {
+            imgUrl = await generarImagenHorde(prompt);
+          }
+          historial.push({ r: 'bot', tipo: 'img', t: prompt, url: imgUrl });
+          } else if (modo === 'vid') {
+if (!gpuUrl) {
+throw new Error('Para generar videos de acción sin censura, enciende tu notebook gratuito en Kaggle y pega su enlace en ⚙️ Servidores.');
+}
+const r = await fetch(gpuUrl + '/api/video', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ prompt })
+});
+if (!r.ok) throw new Error('Error en el servidor de video de Kaggle.');
+const d = await r.json();
+historial.push({ r: 'bot', tipo: 'vid', t: prompt, url: d.video_url });
+}
+} catch (err) {
+historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ ' + (err?.message || 'Error de conexión') });
+}
+btn.disabled = false;
+btn.textContent = 'Enviar';
+localStorage.setItem('estudio_h', JSON.stringify(historial.slice(-20)));
+pintar();
+}
+pintar();
 
-        } else if (modo === 'vid') {
-          const vidEl = await window.puter.ai.txt2vid(prompt);
-          historial.push({ r: 'bot', tipo: 'vid', t: prompt, url: vidEl.src });
-        }
-      } catch (err) {
-        historial.push({ r: 'bot', tipo: 'txt', t: '⚠️ Error: ' + (err?.message || JSON.stringify(err)) });
-      }
-
-      btn.disabled = false;
-      btn.textContent = 'Enviar';
-      localStorage.setItem('estudio_h', JSON.stringify(historial.slice(-20)));
-      pintar();
-    }
-
-    pintar();
-  </script>
-</body>
-</html>
