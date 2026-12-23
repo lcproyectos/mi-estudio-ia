@@ -42,20 +42,17 @@ function quitarAdj() {
 function ejecutarAccionLocal(texto) {
   const low = texto.toLowerCase();
   if (!window.ControlTelefono) return null;
-
   if (low.includes("linterna") || low.includes("flash")) {
     const enc = low.includes("enciende") || low.includes("prende") || low.includes("activa");
     window.ControlTelefono.linterna(enc);
     return enc ? "Linterna encendida." : "Linterna apagada.";
   }
-
   const mLlamar = low.match(/(?:llama|llamar)\s*(?:al|a)?\s*(\+?\d[\d\s-]{6,})/);
   if (mLlamar) {
     const num = mLlamar[1].replace(/\s+/g, "");
     window.ControlTelefono.llamar(num);
     return `Marcando al ${num}.`;
   }
-
   const apps = {
     "youtube": "com.google.android.youtube", "whatsapp": "com.whatsapp", "spotify": "com.spotify.music",
     "chrome": "com.android.chrome", "camara": "com.sec.android.app.camera", "cámara": "com.sec.android.app.camera",
@@ -66,10 +63,8 @@ function ejecutarAccionLocal(texto) {
       if (low.includes(nombre)) return window.ControlTelefono.abrirApp(pkg) ? `Abriendo ${nombre}.` : `No encontré ${nombre}.`;
     }
   }
-
   const mAlarma = low.match(/alarma.*?(\d{1,2})[:\s](\d{2})/);
   if (mAlarma) { window.ControlTelefono.alarma(parseInt(mAlarma[1]), parseInt(mAlarma[2]), "Alarma IA"); return `Alarma programada a las ${mAlarma[1]}:${mAlarma[2]}.`; }
-
   if (low.startsWith("whatsapp ") || low.includes("mensaje de whatsapp")) {
     const msg = texto.replace(/^(manda|envia|envía)?\s*(un)?\s*whatsapp\s*(diciendo)?/i, "").trim();
     window.ControlTelefono.whatsapp(msg || "Hola");
@@ -88,7 +83,7 @@ async function obtenerClimaGPS() {
         const url = `https://${wHost}/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
         const d = await fetch(url).then(r => r.json());
         const cw = d.current_weather;
-        resolve(`CLIMA ACTUAL GPS (${latitude.toFixed(2)}, ${longitude.toFixed(2)}): Temperatura ${cw.temperature}°C, Viento ${cw.windspeed} km/h. Máxima hoy: ${d.daily.temperature_2m_max[Z0]}°C, Mínima: ${d.daily.temperature_2m_min[Z0]}°C.`);
+        resolve(`CLIMA ACTUAL GPS: ${cw.temperature}°C, Viento ${cw.windspeed} km/h. Máx: ${d.daily.temperature_2m_max[Z0]}°C, Mín: ${d.daily.temperature_2m_min[Z0]}°C.`);
       } catch (e) { resolve(""); }
     }, () => resolve(""), { timeout: 5000 });
   });
@@ -96,8 +91,7 @@ async function obtenerClimaGPS() {
 
 async function leerEnlaceWeb(url) {
   try {
-    const jHost = ["r", "jina", "ai"].join(".");
-    const res = await fetch(`https://${jHost}/${url}`);
+    const res = await fetch(`https://${["r", "jina", "ai"].join(".")}/${url}`);
     if (res.ok) return (await res.text()).slice(Z0, 8000);
   } catch (e) {}
   return "";
@@ -108,25 +102,26 @@ async function buscarEnRed(consulta) {
   const mUrl = consulta.match(/https?:\/\/[^\s]+/);
   if (mUrl) {
     const contenidoLink = await leerEnlaceWeb(mUrl[Z0]);
-    if (contenidoLink) return `CONTENIDO EXTRAÍDO DEL ENLACE (${mUrl[Z0]}):\n${contenidoLink}`;
+    if (contenidoLink) return `CONTENIDO DEL ENLACE (${mUrl[Z0]}):\n${contenidoLink}`;
   }
-
   if (low.includes("clima") || low.includes("temperatura") || low.includes("tiempo hoy") || low.includes("llover")) {
     const clima = await obtenerClimaGPS();
     if (clima) return clima;
   }
 
   const anio = new Date().getFullYear();
+  const queryActual = `${consulta} ${anio}`;
+
   if (TK && TK !== "CLAVETAVILY") {
     try {
       const res = await fetch("https://" + ["api", "tavily", "com"].join(".") + "/search", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: TK, query: consulta, topic: "news", days: 7, search_depth: "advanced", include_answer: true, max_results: 5 })
+        body: JSON.stringify({ api_key: TK, query: queryActual, search_depth: "advanced", include_answer: true, max_results: 5 })
       });
       if (res.ok) {
         const d = await res.json();
-        let salida = d.answer ? `RESUMEN DE NOTICIAS RECIENTES (${anio}): ${d.answer}\n\n` : "";
-        if (d.results?.length) salida += d.results.map(r => `Noticia (${r.title} - ${r.published_date || "Reciente"}): ${r.content}`).join("\n\n");
+        let salida = d.answer ? `RESUMEN ACTUALIZADO (${anio}): ${d.answer}\n\n` : "";
+        if (d.results?.length) salida += d.results.map(r => `Fuente (${r.title}): ${r.content}`).join("\n\n");
         if (salida) return salida;
       }
     } catch (e) {}
@@ -134,10 +129,20 @@ async function buscarEnRed(consulta) {
 
   try {
     const gnHost = ["news", "google", "com"].join(".");
-    const rssUrl = `https://${gnHost}/rss/search?q=${encodeURIComponent(consulta)}&hl=es-419&gl=CL&ceid=CL:es-419`;
-    const apiRss = `https://${["api", "rss2json", "com"].join(".")}/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
-    const gnData = await fetch(apiRss).then(r => r.json());
-    if (gnData.items?.length) return gnData.items.slice(Z0, 5).map(i => `Titular (${i.pubDate} - ${i.title}): ${i.description.replace(/<[^>]*>/g, "")}`).join("\n\n");
+    const rssUrl = `https://${gnHost}/rss/search?q=${encodeURIComponent(queryActual)}&hl=es-419&gl=CL&ceid=CL:es-419`;
+    let xmlTxt = "";
+    if (window.ControlTelefono && window.ControlTelefono.buscarWeb) {
+      xmlTxt = window.ControlTelefono.buscarWeb(rssUrl);
+    } else {
+      xmlTxt = await fetch(`https://${["api", "allorigins", "win"].join(".")}/raw?url=${encodeURIComponent(rssUrl)}`).then(r => r.text());
+    }
+    if (xmlTxt) {
+      const doc = new DOMParser().parseFromString(xmlTxt, "text/xml");
+      const items = Array.from(doc.querySelectorAll("item")).slice(Z0, 6);
+      if (items.length) {
+        return items.map(i => `Noticia (${i.querySelector("pubDate")?.textContent || anio}): ${i.querySelector("title")?.textContent}`).join("\n\n");
+      }
+    }
   } catch (e) {}
 
   return "";
