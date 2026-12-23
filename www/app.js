@@ -12,6 +12,7 @@ const selIA = document.getElementById("ia");
 
 let caraOn = true;
 let modeloGroqCache = "";
+let timerBoca = null;
 let h = JSON.parse(localStorage.getItem("h") || "[]");
 selIA.value = localStorage.getItem("ia") || "auto";
 selIA.onchange = () => localStorage.setItem("ia", selIA.value);
@@ -21,30 +22,17 @@ function setExp(clase, texto) {
   est.textContent = texto;
 }
 
-async function leerParrafo(texto) {
+function leerParrafo(texto) {
   const limpio = texto.replace(/[*#_`]/g, "");
-  const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
+  if (timerBoca) clearTimeout(timerBoca);
 
-  if (TTS) {
-    try {
-      await TTS.stop();
-      setExp("hablando", "Hablando...");
-      await TTS.speak({
-        text: limpio,
-        lang: "es-ES",
-        rate: 1.0,
-        pitch: 1.0,
-        volume: 1.0,
-        category: "ambient"
-      });
-      setExp("", "Listo");
-      return;
-    } catch (e) {
-      setExp("", "Error voz: " + e.message);
-      return;
-    }
+  if (window.VozNativa) {
+    setExp("hablando", "Hablando...");
+    window.VozNativa.hablar(limpio);
+    timerBoca = setTimeout(() => setExp("", "Listo"), Math.min(limpio.length * 65, 14000));
+  } else {
+    setExp("", "Voz disponible en APK");
   }
-  setExp("", "Motor nativo no disponible");
 }
 
 function pintar() {
@@ -71,8 +59,8 @@ function pintar() {
 }
 
 async function escuchar() {
-  const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
-  if (TTS) { try { await TTS.stop(); } catch (e) {} }
+  if (window.VozNativa) window.VozNativa.callar();
+  if (timerBoca) clearTimeout(timerBoca);
 
   const SRN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition;
   if (SRN) {
@@ -130,8 +118,8 @@ async function pedirOpenRouter(mensajes) {
 async function enviar() {
   const txt = inp.value.trim();
   if (!txt) return;
-  const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
-  if (TTS) { try { await TTS.stop(); } catch (e) {} }
+  if (window.VozNativa) window.VozNativa.callar();
+  if (timerBoca) clearTimeout(timerBoca);
 
   h.push({ r: "u", t: txt });
   inp.value = "";
@@ -169,13 +157,12 @@ document.getElementById("b-cara").onclick = function() {
   cara.style.display = caraOn ? "flex" : "none";
 };
 document.getElementById("b-voz").onclick = function() {
-  const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
-  if (TTS) { try { TTS.stop(); } catch (e) {} }
+  if (window.VozNativa) window.VozNativa.callar();
+  if (timerBoca) clearTimeout(timerBoca);
   setExp("", "Silenciado");
 };
 document.getElementById("b-del").onclick = () => {
-  const TTS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
-  if (TTS) { try { TTS.stop(); } catch (e) {} }
+  if (window.VozNativa) window.VozNativa.callar();
   localStorage.clear();
   location.reload();
 };
