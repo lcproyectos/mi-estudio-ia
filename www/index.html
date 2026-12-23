@@ -6,8 +6,9 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#050811;color:#fff;display:flex;flex-direction:column;height:100vh;overflow:hidden}
-header{background:#0f172a;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b}
-.btn{background:#1e293b;color:#fff;border:1px solid #334155;padding:6px 10px;border-radius:8px;font-size:0.85rem}
+header{background:#0f172a;padding:10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;gap:6px}
+select{background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:6px;border-radius:8px;font-size:0.8rem;font-weight:bold;max-width:145px}
+.btn{background:#1e293b;color:#fff;border:1px solid #334155;padding:6px 9px;border-radius:8px;font-size:0.82rem}
 .btn.on{background:#0284c7;border-color:#38bdf8}
 #cara{display:flex;background:radial-gradient(circle,#0f172a 0%,#050811 85%);padding:16px;flex-direction:column;align-items:center;border-bottom:1px solid #1e293b}
 .ojos{display:flex;gap:36px;margin-bottom:14px}
@@ -33,10 +34,14 @@ input{flex:1;padding:10px 14px;border-radius:20px;border:1px solid #334155;backg
 </head>
 <body>
 <header>
-  <b>🤖 Asistente IA</b>
+  <select id="ia">
+    <option value="auto">⚡ Auto (Cascada)</option>
+    <option value="groq">🚀 Groq (Rápido)</option>
+    <option value="or">🧠 OpenRouter</option>
+  </select>
   <div>
     <button class="btn on" id="b-cara">🤖 Cara</button>
-    <button class="btn on" id="b-voz">🔊 Voz</button>
+    <button class="btn on" id="b-voz">🔊</button>
     <button class="btn" id="b-del">🗑️</button>
   </div>
 </header>
