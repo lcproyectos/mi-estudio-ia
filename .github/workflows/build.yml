@@ -28,7 +28,7 @@ jobs:
           npm install --legacy-peer-deps
           sed -i "s|CLAVEGROQ|${{ secrets.GROQ_API_KEY }}|g" www/app.js
           sed -i "s|CLAVEOR|${{ secrets.OPENROUTER_API_KEY }}|g" www/app.js
-          sed -i "s|CLAVETAVILY|${{ secrets.TAVILY_API_KEY }}|g" www/app.js
+          sed -i "s|CLAVETAVILY|${{ secrets.TAVILY_API_KEY }}|g" www/extras.js
           npx cap add android
           npx cap sync
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" \/>/' android/app/src/main/AndroidManifest.xml
@@ -55,15 +55,15 @@ jobs:
                           tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                               @Override public void onStart(String id) {}
                               @Override public void onDone(String id) {
-                                  runOnUiThread(() -> bridge.getWebView().evaluateJavascript("if(window.finDeVoz)window.finDeVoz()", null));
+                                  runOnUiThread(() -> getBridge().getWebView().evaluateJavascript("if(window.finDeVoz)window.finDeVoz()", null));
                               }
                               @Override public void onError(String id) {
-                                  runOnUiThread(() -> bridge.getWebView().evaluateJavascript("if(window.finDeVoz)window.finDeVoz()", null));
+                                  runOnUiThread(() -> getBridge().getWebView().evaluateJavascript("if(window.finDeVoz)window.finDeVoz()", null));
                               }
                           });
                       }
                   });
-                  this.bridge.getWebView().addJavascriptInterface(new Object() {
+                  this.getBridge().getWebView().addJavascriptInterface(new Object() {
                       @JavascriptInterface
                       public void hablar(String texto) {
                           if (tts != null) {
@@ -76,7 +76,7 @@ jobs:
                           if (tts != null) tts.stop();
                       }
                   }, "VozNativa");
-                  this.bridge.getWebView().addJavascriptInterface(new Object() {
+                  this.getBridge().getWebView().addJavascriptInterface(new Object() {
                       @JavascriptInterface
                       public boolean abrirApp(String paquete) {
                           PackageManager pm = getPackageManager();
@@ -95,7 +95,7 @@ jobs:
                       }
                       @JavascriptInterface
                       public void whatsapp(String texto) {
-                          String waHost = ["api", "whatsapp", "com"].join(".");
+                          String waHost = String.join(".", "api", "whatsapp", "com");
                           Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://" + waHost + "/send?text=" + Uri.encode(texto)));
                           startActivity(i);
                       }
