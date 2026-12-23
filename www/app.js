@@ -171,12 +171,20 @@ async function enviar() {
 
   btn.disabled = true; setExp("pensando", "Buscando y pensando...");
   let contextoWeb = (webOn && txt) ? await buscarEnRed(txt) : "";
+  if (webOn && txt && !contextoWeb && !adjActual) {
+    emocionActual = "serio";
+    ses.msgs.push({ r: "b", t: "⚠️ El buscador web no devolvió resultados (verifica tu conexión o clave Tavily)." });
+    setExp("serio", "Sin resultados web");
+    btn.disabled = false; guardarTodo(); pintar();
+    return;
+  }
+
   const hoy = new Date().toLocaleDateString("es-CL");
-  const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis.";
+  const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis. Asume la fecha indicada como real y actual sin cuestionarla.";
   const memStr = memoria ? `\nDATOS DEL USUARIO: ${memoria}` : "";
   const sys = contextoWeb
-    ? `${regla} Fecha: ${hoy}.${memStr}\nResponde en español usando PRIORITARIAMENTE estos datos recientes:\n${contextoWeb}`
-    : `${regla} Eres un asistente IA personal amigable y directo. Fecha: ${hoy}.${memStr}\nResponde en español.`;
+    ? `${regla} Fecha actual: ${hoy}.${memStr}\nResponde en español usando PRIORITARIAMENTE estos datos recientes:\n${contextoWeb}`
+    : `${regla} Eres un asistente IA personal amigable y directo. Fecha actual: ${hoy}.${memStr}\nResponde en español.`;
 
   const historial = [{ role: "system", content: sys }];
   ses.msgs.filter(x => !x.img).slice(-6, -1).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
@@ -210,14 +218,13 @@ document.getElementById("btn-nuevo").onclick = () => {
   document.getElementById("drawer").style.display = "none";
 };
 document.getElementById("btn-mem").onclick = () => {
-  memoria = document.getElementById("mem-txt").value.trim();
-  localStorage.setItem("memoria", memoria);
-  alert("Memoria guardada");
+memoria = document.getElementById("mem-txt").value.trim();
+localStorage.setItem("memoria", memoria);
+alert("Memoria guardada");
 };
-
 document.getElementById("b-auto").onclick = function() {
-  autoVoz = !autoVoz; this.classList.toggle("on", autoVoz);
-  if (!autoVoz && window.VozNativa) window.VozNativa.callar();
+autoVoz = !autoVoz; this.classList.toggle("on", autoVoz);
+if (!autoVoz && window.VozNativa) window.VozNativa.callar();
 setExp(emocionActual, autoVoz ? "Conversación Fluida ON" : "Modo Manual");
 };
 document.getElementById("b-web").onclick = function() { webOn = !webOn; this.classList.toggle("on", webOn); setExp("", webOn ? "Web Activa" : "Chat Normal"); };
