@@ -12,6 +12,7 @@ const selIA = document.getElementById("ia");
 
 let caraOn = true;
 let modeloGroqCache = "";
+let audioVoz = null;
 let h = JSON.parse(localStorage.getItem("h") || "[]");
 selIA.value = localStorage.getItem("ia") || "auto";
 selIA.onchange = () => localStorage.setItem("ia", selIA.value);
@@ -21,22 +22,38 @@ function setExp(clase, texto) {
   est.textContent = texto;
 }
 
-function leerParrafo(texto) {
-  const limpio = texto.replace(/[*#_`]/g, "");
+async function leerParrafo(texto) {
+  if (audioVoz) { audioVoz.pause(); audioVoz = null; }
+  const limpio = texto.replace(/[*#_`]/g, "").slice(0, 500);
   setExp("hablando", "Hablando...");
 
-  // 1. Intenta voz nativa del teléfono
-  if (window.speechSynthesis) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(limpio);
-    const voces = window.speechSynthesis.getVoices();
-    const vozEs = voces.find(v => v.lang && v.lang.includes("es"));
-    if (vozEs) u.voice = vozEs;
-    u.lang = "es-ES";
-    u.rate = 1.05;
-    u.onend = () => setExp("", "Listo");
-    u.onerror = () => setExp("", "Listo");
-    window.speechSynthesis.speak(u);
+  try {
+    const base = "https://" + ["api", "groq", "com"].join(".") + "/openai/v1";
+    const res = await fetch(base + "/audio/speech", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GK },
+      body: JSON.stringify({ model: "playai-tts", voice: "Celeste-PlayAI", input: limpio, response_format: "wav" })
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      audioVoz = new Audio(URL.createObjectURL(blob));
+      audioVoz.onended = () => setExp("", "Listo");
+      audioVoz.onerror = () => setExp("", "Listo");
+      await audioVoz.play();
+      return;
+    }
+  } catch (e) {}
+
+  try {
+    const host = ["translate", "google", "com"].join(".");
+    const urlTts = "https://" + host + "/translate_tts?ie=UTF-8&tl=es&client=tw-ob&q=" + encodeURIComponent(limpio.slice(0, 180));
+    const res = await fetch(urlTts);
+    const blob = await res.blob();
+    audioVoz = new Audio(URL.createObjectURL(blob));
+    audioVoz.onended = () => setExp("", "Listo");
+    await audioVoz.play();
+  } catch (e) {
+    setExp("", "Sin audio");
   }
 }
 
@@ -64,7 +81,7 @@ function pintar() {
 }
 
 async function escuchar() {
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (audioVoz) { audioVoz.pause(); audioVoz = null; }
   const SRN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition;
   if (SRN) {
     try {
@@ -121,7 +138,7 @@ async function pedirOpenRouter(mensajes) {
 async function enviar() {
   const txt = inp.value.trim();
   if (!txt) return;
-  if (window.speechSynthesis) window.speechSynthesis.getVoices();
+  if (audioVoz) { audioVoz.pause(); audioVoz = null; }
   h.push({ r: "u", t: txt });
   inp.value = "";
   pintar();
@@ -158,11 +175,11 @@ document.getElementById("b-cara").onclick = function() {
   cara.style.display = caraOn ? "flex" : "none";
 };
 document.getElementById("b-voz").onclick = function() {
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (audioVoz) { audioVoz.pause(); audioVoz = null; }
   setExp("", "Silenciado");
 };
 document.getElementById("b-del").onclick = () => {
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (audioVoz) audioVoz.pause();
   localStorage.clear();
   location.reload();
 };
