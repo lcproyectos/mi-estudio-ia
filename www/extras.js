@@ -69,7 +69,6 @@ function ejecutarAccionLocal(texto) {
 
 async function buscarEnRed(consulta) {
   const anio = new Date().getFullYear();
-  const queryActual = `${consulta} ${anio}`;
 
   if (TK && TK !== "CLAVETAVILY") {
     try {
@@ -78,7 +77,9 @@ async function buscarEnRed(consulta) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           api_key: TK,
-          query: queryActual,
+          query: consulta,
+          topic: "news",
+          days: 7,
           search_depth: "advanced",
           include_answer: true,
           max_results: 5
@@ -86,9 +87,9 @@ async function buscarEnRed(consulta) {
       });
       if (res.ok) {
         const d = await res.json();
-        let salida = d.answer ? `RESUMEN ACTUAL (${anio}): ${d.answer}\n\n` : "";
+        let salida = d.answer ? `RESUMEN DE NOTICIAS RECIENTES (${anio}): ${d.answer}\n\n` : "";
         if (d.results?.length) {
-          salida += d.results.map(r => `Fuente (${r.title} - ${r.url}): ${r.content}`).join("\n\n");
+          salida += d.results.map(r => `Noticia (${r.title} - ${r.published_date || "Reciente"}): ${r.content}`).join("\n\n");
         }
         if (salida) return salida;
       }
@@ -96,15 +97,13 @@ async function buscarEnRed(consulta) {
   }
 
   try {
-    const ddgUrl = `https://${["api", "duckduckgo", "com"].join(".")}/?q=${encodeURIComponent(consulta)}&format=json&no_html=1`;
-    const ddg = await fetch(ddgUrl).then(r => r.json());
-    if (ddg.AbstractText) return `DuckDuckGo (${ddg.AbstractURL}): ${ddg.AbstractText}`;
-  } catch (e) {}
-
-  try {
-    const wUrl = `https://${["es", "wikipedia", "org"].join(".")}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(queryActual)}&format=json&origin=*&srlimit=3`;
-    const wRes = await fetch(wUrl).then(r => r.json());
-    if (wRes.query?.search?.length) return wRes.query.search.map(i => `${i.title}: ${i.snippet.replace(/<[^>]*>/g, "")}`).join("\n");
+    const gnHost = ["news", "google", "com"].join(".");
+    const rssUrl = `https://${gnHost}/rss/search?q=${encodeURIComponent(consulta)}&hl=es-419&gl=CL&ceid=CL:es-419`;
+    const apiRss = `https://${["api", "rss2json", "com"].join(".")}/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+    const gnData = await fetch(apiRss).then(r => r.json());
+    if (gnData.items?.length) {
+      return gnData.items.slice(0, 5).map(i => `Titular (${i.pubDate} - ${i.title}): ${i.description.replace(/<[^>]*>/g, "")}`).join("\n\n");
+    }
   } catch (e) {}
 
   return "";
