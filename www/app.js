@@ -23,7 +23,13 @@ function setExp(clase, texto) {
 }
 
 function leerParrafo(texto) {
-  const limpio = texto.replace(/[*#_`]/g, "");
+  const limpio = texto
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/[\uFE0F\u200D]/g, "")
+    .replace(/[*#_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
   if (timerBoca) clearTimeout(timerBoca);
 
   if (window.VozNativa) {
@@ -127,7 +133,7 @@ async function enviar() {
   btn.disabled = true;
   setExp("pensando", "Pensando...");
 
-  const historial = [{ role: "system", content: "Eres un asistente IA personal directo, amigable y útil. Responde siempre en español." }];
+  const historial = [{ role: "system", content: "Eres un asistente IA personal directo, amigable y útil. Responde siempre en español y evita usar emojis." }];
   h.slice(-8).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
 
   const modo = selIA.value;
