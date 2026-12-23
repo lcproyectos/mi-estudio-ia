@@ -6,57 +6,81 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#050811;color:#fff;display:flex;flex-direction:column;height:100vh;overflow:hidden}
-header{background:#0f172a;padding:10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;gap:6px}
-select{background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:6px;border-radius:8px;font-size:0.8rem;font-weight:bold;max-width:145px}
-.btn{background:#1e293b;color:#fff;border:1px solid #334155;padding:6px 9px;border-radius:8px;font-size:0.82rem}
+header{background:#0f172a;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;gap:4px}
+select{background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:6px;border-radius:8px;font-size:0.78rem;font-weight:bold;max-width:130px}
+.btn{background:#1e293b;color:#fff;border:1px solid #334155;padding:6px 8px;border-radius:8px;font-size:0.8rem}
 .btn.on{background:#0284c7;border-color:#38bdf8}
-#cara{display:flex;background:radial-gradient(circle,#0f172a 0%,#050811 85%);padding:16px;flex-direction:column;align-items:center;border-bottom:1px solid #1e293b}
-.ojos{display:flex;gap:36px;margin-bottom:14px}
-.ojo{width:42px;height:42px;background:#38bdf8;border-radius:50%;box-shadow:0 0 20px #38bdf8;animation:parpadeo 4.5s infinite}
-.boca{width:50px;height:9px;background:#38bdf8;border-radius:20px;box-shadow:0 0 14px #38bdf8}
-#est{margin-top:8px;font-size:0.75rem;color:#38bdf8;font-weight:bold;text-transform:uppercase;letter-spacing:1px}
-.escuchando .ojo{background:#ef4444;box-shadow:0 0 24px #ef4444;transform:scale(1.12);animation:none}
-.escuchando .boca{background:#ef4444;width:22px;height:22px;border-radius:50%}
-.pensando .ojo{background:#f59e0b;height:14px;animation:mirar 0.7s infinite alternate}
-.hablando .boca{background:#22d3ee;animation:hablarAnim 0.2s infinite alternate}
+#cara{display:flex;background:radial-gradient(circle,#0f172a 0%,#050811 85%);padding:14px;flex-direction:column;align-items:center;border-bottom:1px solid #1e293b}
+.cejas{display:flex;gap:38px;margin-bottom:4px}
+.ceja{width:38px;height:5px;background:#38bdf8;border-radius:4px;transition:0.25s}
+.ojos{display:flex;gap:36px;margin-bottom:12px}
+.ojo{width:40px;height:40px;background:#38bdf8;border-radius:50%;box-shadow:0 0 18px #38bdf8;transition:0.25s;animation:parpadeo 4.5s infinite}
+.boca{width:48px;height:8px;background:#38bdf8;border-radius:20px;box-shadow:0 0 14px #38bdf8;transition:0.2s}
+#est{margin-top:8px;font-size:0.72rem;color:#38bdf8;font-weight:bold;text-transform:uppercase;letter-spacing:1px}
+.escuchando .ojo,.escuchando .ceja{background:#ef4444;box-shadow:0 0 20px #ef4444}
+.escuchando .ojo{transform:scale(1.1);animation:none}
+.escuchando .boca{background:#ef4444;width:20px;height:20px;border-radius:50%}
+.pensando .ojo,.pensando .ceja{background:#f59e0b;box-shadow:0 0 18px #f59e0b}
+.pensando .ceja:first-child{transform:rotate(-12deg) translateY(-3px)}
+.pensando .ceja:last-child{transform:rotate(12deg) translateY(2px)}
+.pensando .ojo{height:16px;animation:mirar 0.7s infinite alternate}
+.alegre .ojo,.alegre .ceja{background:#10b981;box-shadow:0 0 20px #10b981}
+.alegre .ceja{transform:translateY(-4px)}
+.alegre .ojo{border-radius:50% 50% 25% 25%}
+.sorpresa .ojo,.sorpresa .ceja{background:#c084fc;box-shadow:0 0 22px #c084fc}
+.sorpresa .ceja{transform:translateY(-7px)}
+.sorpresa .ojo{transform:scale(1.18);animation:none}
+.serio .ojo,.serio .ceja{background:#f43f5e;box-shadow:0 0 20px #f43f5e}
+.serio .ceja:first-child{transform:rotate(18deg) translateY(3px)}
+.serio .ceja:last-child{transform:rotate(-18deg) translateY(3px)}
+.serio .ojo{height:24px;border-radius:12px}
+.hablando .boca{animation:hablarAnim 0.2s infinite alternate !important}
 @keyframes parpadeo{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(0.08)}}
 @keyframes mirar{0%{transform:translateX(-8px)}100%{transform:translateX(8px)}}
-@keyframes hablarAnim{0%{height:8px;width:42px}100%{height:24px;width:58px}}
+@keyframes hablarAnim{0%{height:7px;width:40px}100%{height:24px;width:58px}}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:85%;padding:10px 14px;border-radius:12px;white-space:pre-wrap;line-height:1.4}
+.msg{max-width:85%;padding:10px 14px;border-radius:12px;white-space:pre-wrap;line-height:1.4;font-size:0.94rem}
 .u{background:#0284c7;align-self:flex-end}
 .b{background:#1e293b;align-self:flex-start;border:1px solid #334155}
-footer{background:#0f172a;padding:10px;display:flex;gap:8px;align-items:center}
-input{flex:1;padding:10px 14px;border-radius:20px;border:1px solid #334155;background:#050811;color:#fff;outline:0}
-#mic{background:#1e293b;color:#fff;border:1px solid #38bdf8;width:42px;height:42px;border-radius:50%;font-size:1.2rem}
-#s{background:#38bdf8;color:#000;border:0;padding:10px 16px;border-radius:20px;font-weight:bold}
+.msg img{width:100%;border-radius:8px;margin-bottom:6px;display:block}
+#adj{display:none;background:#1e293b;padding:6px 12px;font-size:0.8rem;color:#38bdf8;justify-content:space-between;align-items:center}
+footer{background:#0f172a;padding:8px;display:flex;gap:5px;align-items:center}
+input#t{flex:1;padding:10px 12px;border-radius:20px;border:1px solid #334155;background:#050811;color:#fff;outline:0;font-size:0.95rem}
+.ico{background:#1e293b;color:#fff;border:1px solid #334155;width:36px;height:36px;border-radius:50%;font-size:1rem}
+#s{background:#38bdf8;color:#000;border:0;padding:10px 13px;border-radius:20px;font-weight:bold}
 </style>
 </head>
 <body>
 <header>
   <select id="ia">
-    <option value="auto">⚡ Auto (Cascada)</option>
-    <option value="groq">🚀 Groq (Rápido)</option>
+    <option value="auto">⚡ Auto</option>
+    <option value="groq">🚀 Groq</option>
     <option value="or">🧠 OpenRouter</option>
   </select>
   <div>
-    <button class="btn on" id="b-cara">🤖 Cara</button>
+    <button class="btn" id="b-web">🌐</button>
+    <button class="btn on" id="b-cara">🤖</button>
     <button class="btn on" id="b-voz">🔊</button>
     <button class="btn" id="b-del">🗑️</button>
   </div>
 </header>
 <div id="cara">
+  <div class="cejas"><div class="ceja"></div><div class="ceja"></div></div>
   <div class="ojos"><div class="ojo"></div><div class="ojo"></div></div>
   <div class="boca"></div>
   <div id="est">Listo para escucharte</div>
 </div>
 <div id="chat"></div>
+<div id="adj"><span id="adj-txt"></span><button class="btn" id="adj-x">✖</button></div>
 <footer>
-  <button id="mic">🎙️</button>
-  <input id="t" placeholder="Toca 🎙️ o escribe...">
+  <input type="file" id="f-gal" style="display:none" accept="image/*,.txt,.csv,.json,.md,.js,.py">
+  <input type="file" id="f-cam" style="display:none" accept="image/*" capture="environment">
+  <button class="ico" id="b-gal">📎</button>
+  <button class="ico" id="b-cam">📷</button>
+  <button class="ico" id="mic">🎙️</button>
+  <input id="t" placeholder="Habla, escribe o adjunta...">
   <button id="s">Enviar</button>
 </footer>
 <script src="app.js"></script>
 </body>
 </html>
-
