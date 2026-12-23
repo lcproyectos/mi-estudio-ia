@@ -11,7 +11,7 @@ const est = document.getElementById("est");
 const selIA = document.getElementById("ia");
 
 let caraOn = true;
-let vozOn = true;
+let modeloGroqCache = "";
 let h = JSON.parse(localStorage.getItem("h") || "[]");
 selIA.value = localStorage.getItem("ia") || "auto";
 selIA.onchange = () => localStorage.setItem("ia", selIA.value);
@@ -21,41 +21,46 @@ function setExp(clase, texto) {
   est.textContent = texto;
 }
 
+function leerParrafo(texto) {
+  const limpio = texto.replace(/[*#_`]/g, "");
+  setExp("hablando", "Hablando...");
+
+  // 1. Intenta voz nativa del teléfono
+  if (window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(limpio);
+    const voces = window.speechSynthesis.getVoices();
+    const vozEs = voces.find(v => v.lang && v.lang.includes("es"));
+    if (vozEs) u.voice = vozEs;
+    u.lang = "es-ES";
+    u.rate = 1.05;
+    u.onend = () => setExp("", "Listo");
+    u.onerror = () => setExp("", "Listo");
+    window.speechSynthesis.speak(u);
+  }
+}
+
 function pintar() {
   chat.innerHTML = "";
   h.forEach(m => {
     const d = document.createElement("div");
     d.className = "msg " + m.r;
-    d.textContent = m.t;
+
+    const p = document.createElement("div");
+    p.textContent = m.t;
+    d.appendChild(p);
+
+    if (m.r === "b") {
+      const bVoz = document.createElement("button");
+      bVoz.textContent = "🔊 Escuchar";
+      bVoz.style.cssText = "margin-top:8px;background:#0f172a;color:#38bdf8;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:0.78rem;font-weight:bold;";
+      bVoz.onclick = () => leerParrafo(m.t);
+      d.appendChild(bVoz);
+    }
+
     chat.appendChild(d);
   });
   chat.scrollTop = chat.scrollHeight;
-}
-
-function hablar(txt) {
-  if (!vozOn || !window.speechSynthesis) {
-    if (caraOn) setTimeout(escuchar, 500);
-    return;
-  }
-  window.speechSynthesis.cancel();
-  const limpio = txt.replace(/[*#_`]/g, "");
-  const u = new SpeechSynthesisUtterance(limpio);
-  const voces = window.speechSynthesis.getVoices();
-  const vozEs = voces.find(v => v.lang.includes("es"));
-  if (vozEs) u.voice = vozEs;
-  u.lang = "es-ES";
-  u.rate = 1.05;
-
-  setExp("hablando", "Hablando...");
-  u.onend = () => {
-    setExp("", "Listo para escucharte");
-    if (caraOn) setTimeout(escuchar, 500);
-  };
-  u.onerror = () => {
-    setExp("", "Listo para escucharte");
-    if (caraOn) setTimeout(escuchar, 500);
-  };
-  window.speechSynthesis.speak(u);
 }
 
 async function escuchar() {
@@ -71,29 +76,33 @@ async function escuchar() {
         inp.value = res.matches[Z];
         enviar();
       }
-      return;
     } catch (e) {
       setExp("", "Toca 🎙️ para hablar");
-      return;
     }
   }
 }
 
 async function pedirGroq(mensajes) {
   const base = "https://" + ["api", "groq", "com"].join(".") + "/openai/v1";
-  const mRes = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } });
-  const mData = await mRes.json();
-  const activos = (mData.data || []).map(x => x.id).filter(id => !id.includes("whisper") && !id.includes("guard") && !id.includes("tts"));
-  const elegido = activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z];
-  if (!elegido) throw new Error("Sin modelos activos en Groq");
+  if (!modeloGroqCache) {
+    const mRes = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } });
+    const mData = await mRes.json();
+    const activos = (mData.data || []).map(x => x.id).filter(id => !id.includes("whisper") && !id.includes("guard") && !id.includes("tts"));
+    modeloGroqCache = activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z];
+  }
+  if (!modeloGroqCache) throw new Error("Sin modelos activos en Groq");
 
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
   const res = await fetch(base + "/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GK },
-    body: JSON.stringify({ model: elegido, messages: mensajes })
+    body: JSON.stringify({ model: modeloGroqCache, messages: mensajes }),
+    signal: ctrl.signal
   });
+  clearTimeout(timer);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || "Error Groq");
+  if (!res.ok) { modeloGroqCache = ""; throw new Error(data.error?.message || "Error Groq"); }
   return data.choices[Z].message.content;
 }
 
@@ -112,17 +121,14 @@ async function pedirOpenRouter(mensajes) {
 async function enviar() {
   const txt = inp.value.trim();
   if (!txt) return;
-  // Desbloquea el audio de Android en el primer toque
-  if (window.speechSynthesis && window.speechSynthesis.getVoices().length === Z) {
-    window.speechSynthesis.getVoices();
-  }
+  if (window.speechSynthesis) window.speechSynthesis.getVoices();
   h.push({ r: "u", t: txt });
   inp.value = "";
   pintar();
   btn.disabled = true;
   setExp("pensando", "Pensando...");
 
-  const historial = [{ role: "system", content: "Eres un asistente de voz tipo Alexa llamado Jarvis. Responde en español de forma breve, natural y directa." }];
+  const historial = [{ role: "system", content: "Eres un asistente IA personal directo, amigable y útil. Responde siempre en español." }];
   h.slice(-8).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
 
   const modo = selIA.value;
@@ -136,12 +142,11 @@ async function enviar() {
       try { resp = await pedirGroq(historial); } catch (e1) { resp = await pedirOpenRouter(historial); }
     }
     h.push({ r: "b", t: resp });
-    hablar(resp);
   } catch (e) {
     h.push({ r: "b", t: "⚠️ " + e.message });
-    setExp("", "Error");
   }
 
+  setExp("", "Listo");
   btn.disabled = false;
   localStorage.setItem("h", JSON.stringify(h.slice(-20)));
   pintar();
@@ -153,9 +158,8 @@ document.getElementById("b-cara").onclick = function() {
   cara.style.display = caraOn ? "flex" : "none";
 };
 document.getElementById("b-voz").onclick = function() {
-  vozOn = !vozOn;
-  this.classList.toggle("on", vozOn);
-  if (!vozOn && window.speechSynthesis) window.speechSynthesis.cancel();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  setExp("", "Silenciado");
 };
 document.getElementById("b-del").onclick = () => {
   if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -167,4 +171,3 @@ mic.onclick = escuchar;
 btn.onclick = enviar;
 inp.onkeypress = e => { if (e.key === "Enter") enviar(); };
 pintar();
-
