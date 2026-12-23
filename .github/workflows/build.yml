@@ -31,6 +31,34 @@ jobs:
           npx cap add android
           npx cap sync
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>/' android/app/src/main/AndroidManifest.xml
+          cat << 'EOF' > android/app/src/main/java/com/miestudio/ia/MainActivity.java
+          package com.miestudio.ia;
+          import android.os.Bundle;
+          import android.speech.tts.TextToSpeech;
+          import android.webkit.JavascriptInterface;
+          import com.getcapacitor.BridgeActivity;
+          import java.util.Locale;
+          public class MainActivity extends BridgeActivity {
+              private TextToSpeech tts;
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  tts = new TextToSpeech(this, status -> {
+                      if (status == TextToSpeech.SUCCESS) tts.setLanguage(new Locale("es", "ES"));
+                  });
+                  this.bridge.getWebView().addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void hablar(String texto) {
+                          if (tts != null) tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, null);
+                      }
+                      @JavascriptInterface
+                      public void callar() {
+                          if (tts != null) tts.stop();
+                      }
+                  }, "VozNativa");
+              }
+          }
+          EOF
 
       - name: Compilar APK
         run: |
