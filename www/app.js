@@ -4,27 +4,89 @@ const Z = 0;
 
 const chat = document.getElementById("chat"), inp = document.getElementById("t"), btn = document.getElementById("s");
 const cara = document.getElementById("cara"), est = document.getElementById("est"), selIA = document.getElementById("ia");
-let caraOn = true, webOn = true, emocionActual = "", modGroq = "";
-let h = JSON.parse(localStorage.getItem("h") || "[]");
+let caraOn = true, webOn = true, autoVoz = true, emocionActual = "", modGroq = "";
+
+let sesiones = JSON.parse(localStorage.getItem("sesiones") || "[]");
+let chatId = localStorage.getItem("chatId") || "";
+let memoria = localStorage.getItem("memoria") || "";
+document.getElementById("mem-txt").value = memoria;
+
+if (!sesiones.length) {
+  chatId = "c_" + Date.now();
+  sesiones.push({ id: chatId, titulo: "Chat Principal", msgs: [] });
+} else if (!sesiones.find(s => s.id === chatId)) {
+  chatId = sesiones[Z].id;
+}
+
+function chatActual() { return sesiones.find(s => s.id === chatId); }
+function guardarTodo() {
+  localStorage.setItem("sesiones", JSON.stringify(sesiones.slice(-15)));
+  localStorage.setItem("chatId", chatId);
+}
+
 selIA.value = localStorage.getItem("ia") || "auto";
 selIA.onchange = () => localStorage.setItem("ia", selIA.value);
 
-document.getElementById("b-web").classList.toggle("on", webOn);
-
 function setExp(clase, texto) { cara.className = clase; est.textContent = texto; }
-window.finDeVoz = () => setExp(emocionActual, "Listo");
+
+window.finDeVoz = () => {
+  setExp(emocionActual, "Listo");
+  if (autoVoz) setTimeout(escuchar, 450);
+};
 
 function leerParrafo(texto) {
   const limpio = texto.replace(/\p{Extended_Pictographic}/gu, "").replace(/[\uFE0F\u200D*#_`~]/g, "").replace(/https?:\/\/\S+/g, "").trim();
-  if (window.VozNativa) { setExp((emocionActual + " hablando").trim(), "Hablando..."); window.VozNativa.hablar(limpio); }
+  if (window.VozNativa && limpio) {
+    setExp((emocionActual + " hablando").trim(), "Hablando...");
+    window.VozNativa.hablar(limpio);
+  }
+}
+
+function pintarChatsLateral() {
+  const lista = document.getElementById("lista-chats");
+  lista.innerHTML = "";
+  sesiones.forEach(s => {
+    const item = document.createElement("div");
+    item.className = "chat-item" + (s.id === chatId ? " act" : "");
+    const sp = document.createElement("span");
+    sp.textContent = s.titulo;
+    sp.style.flex = "1";
+    sp.onclick = () => { chatId = s.id; guardarTodo(); pintar(); pintarChatsLateral(); document.getElementById("drawer").style.display = "none"; };
+    const del = document.createElement("button");
+    del.textContent = "🗑️";
+    del.className = "btn";
+    del.onclick = (e) => {
+      e.stopPropagation();
+      sesiones = sesiones.filter(x => x.id !== s.id);
+      if (!sesiones.length) sesiones.push({ id: "c_" + Date.now(), titulo: "Nuevo Chat", msgs: [] });
+      chatId = sesiones[Z].id;
+      guardarTodo(); pintar(); pintarChatsLateral();
+    };
+    item.appendChild(sp); item.appendChild(del); lista.appendChild(item);
+  });
 }
 
 function pintar() {
   chat.innerHTML = "";
+  const h = chatActual().msgs;
   h.forEach(m => {
     const d = document.createElement("div"); d.className = "msg " + m.r;
     if (m.img) { const im = document.createElement("img"); im.src = m.img; d.appendChild(im); }
-    const p = document.createElement("div"); p.textContent = m.t; d.appendChild(p);
+
+    const p = document.createElement("div");
+    if (m.r === "b" && window.marked) {
+      p.innerHTML = marked.parse(m.t);
+      p.querySelectorAll("pre").forEach(pre => {
+        const bCop = document.createElement("button");
+        bCop.className = "copy-btn"; bCop.textContent = "📋 Copiar código";
+        bCop.onclick = () => { navigator.clipboard.writeText(pre.innerText.replace("📋 Copiar código", "").trim()); bCop.textContent = "✅ Copiado"; };
+        pre.prepend(bCop);
+      });
+    } else {
+      p.textContent = m.t;
+    }
+    d.appendChild(p);
+
     if (m.r === "b") {
       const bVoz = document.createElement("button"); bVoz.textContent = "🔊 Escuchar";
       bVoz.style.cssText = "margin-top:8px;background:#0f172a;color:#38bdf8;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:0.78rem;font-weight:bold;";
@@ -43,7 +105,17 @@ async function escuchar() {
     await SRN.requestPermissions(); setExp("escuchando", "Escuchando...");
     const res = await SRN.start({ language: "es-CL", maxResults: 1, partialResults: false, popup: false });
     setExp("", "Listo");
-    if (res?.matches?.[Z]) { inp.value = res.matches[Z]; enviar(); }
+    if (res?.matches?.[Z]) {
+      const dicho = res.matches[Z];
+      if (dicho.toLowerCase() === "silencio" || dicho.toLowerCase() === "detente") {
+        autoVoz = false;
+        document.getElementById("b-auto").classList.remove("on");
+        setExp("", "Voz continua pausada");
+        return;
+      }
+      inp.value = dicho;
+      enviar();
+    }
   } catch (e) { setExp("", "Toca 🎙️"); }
 }
 
@@ -51,11 +123,9 @@ async function pedirGroq(mensajes, esVision) {
   const base = "https://" + ["api", "groq", "com"].join(".") + "/openai/v1";
   const mData = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } }).then(r => r.json());
   const activos = (mData.data || []).map(x => x.id).filter(id => !id.includes("whisper") && !id.includes("guard") && !id.includes("tts"));
-  
   let modelo = esVision
     ? activos.find(id => id.includes("vision") || id.includes("vl") || id.includes("scout") || id.includes("maverick"))
     : (modGroq || activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z]);
-
   if (!modelo) throw new Error("Groq sin modelo compatible");
   if (!esVision) modGroq = modelo;
 
@@ -83,24 +153,33 @@ async function enviar() {
   const txt = inp.value.trim(); if (!txt && !adjunto) return;
   if (window.VozNativa) window.VozNativa.callar();
   const adjActual = adjunto;
-  h.push({ r: "u", t: (adjActual?.tipo === "txt" ? `[📄 ${adjActual.nombre}] ` : "") + txt, img: adjActual?.tipo === "img" ? adjActual.data : null });
+  const ses = chatActual();
+  if (ses.msgs.length === Z && txt) ses.titulo = txt.slice(Z, 26);
+
+  ses.msgs.push({ r: "u", t: (adjActual?.tipo === "txt" ? `[📄 ${adjActual.nombre}] ` : "") + txt, img: adjActual?.tipo === "img" ? adjActual.data : null });
   inp.value = ""; quitarAdj(); pintar();
 
   if (!adjActual && txt) {
     const accion = ejecutarAccionLocal(txt);
-    if (accion) { emocionActual = "alegre"; h.push({ r: "b", t: accion }); localStorage.setItem("h", JSON.stringify(h.slice(-20))); pintar(); leerParrafo(accion); return; }
+    if (accion) {
+      emocionActual = "alegre"; ses.msgs.push({ r: "b", t: accion });
+      guardarTodo(); pintar();
+      if (autoVoz) leerParrafo(accion);
+      return;
+    }
   }
 
   btn.disabled = true; setExp("pensando", "Buscando y pensando...");
   let contextoWeb = (webOn && txt) ? await buscarEnRed(txt) : "";
   const hoy = new Date().toLocaleDateString("es-CL");
   const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis.";
+  const memStr = memoria ? `\nDATOS DEL USUARIO: ${memoria}` : "";
   const sys = contextoWeb
-    ? `${regla} Fecha actual: ${hoy}. Responde en español usando PRIORITARIAMENTE los datos recientes encontrados en internet abajo y cita las fuentes:\n${contextoWeb}`
-    : `${regla} Eres un asistente IA amigable. Fecha actual: ${hoy}. Responde en español.`;
+    ? `${regla} Fecha: ${hoy}.${memStr}\nResponde en español usando PRIORITARIAMENTE estos datos recientes:\n${contextoWeb}`
+    : `${regla} Eres un asistente IA personal amigable y directo. Fecha: ${hoy}.${memStr}\nResponde en español.`;
 
   const historial = [{ role: "system", content: sys }];
-  h.filter(x => !x.img).slice(-6, -1).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
+  ses.msgs.filter(x => !x.img).slice(-6, -1).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
   const esVision = adjActual?.tipo === "img";
   historial.push(esVision ? { role: "user", content: [{ type: "text", text: txt || "Describe esta imagen" }, { type: "image_url", image_url: { url: adjActual.data } }] } : { role: "user", content: adjActual ? `${txt}\n\n[${adjActual.nombre}]:\n${adjActual.data}` : txt });
 
@@ -111,16 +190,39 @@ async function enviar() {
 
     emocionActual = resp.includes("[ALEGRE]") ? "alegre" : resp.includes("[SORPRESA]") ? "sorpresa" : resp.includes("[SERIO]") ? "serio" : resp.includes("[PENSANDO]") ? "pensando" : "";
     const textoLimpio = resp.replace("[ALEGRE]", "").replace("[SORPRESA]", "").replace("[SERIO]", "").replace("[PENSANDO]", "").trim();
-    h.push({ r: "b", t: textoLimpio }); setExp(emocionActual, "Listo");
-  } catch (e) { emocionActual = "serio"; h.push({ r: "b", t: "⚠️ " + e.message }); setExp("serio", "Error"); }
-
-  btn.disabled = false; localStorage.setItem("h", JSON.stringify(h.slice(-20))); pintar();
+    ses.msgs.push({ r: "b", t: textoLimpio });
+    setExp(emocionActual, "Listo");
+    guardarTodo(); pintar();
+    if (autoVoz) leerParrafo(textoLimpio);
+  } catch (e) {
+    emocionActual = "serio"; ses.msgs.push({ r: "b", t: "⚠️ " + e.message });
+    setExp("serio", "Error"); guardarTodo(); pintar();
+  }
+  btn.disabled = false;
 }
 
+document.getElementById("b-menu").onclick = () => { pintarChatsLateral(); document.getElementById("drawer").style.display = "block"; };
+document.getElementById("d-close").onclick = () => document.getElementById("drawer").style.display = "none";
+document.getElementById("btn-nuevo").onclick = () => {
+  chatId = "c_" + Date.now();
+  sesiones.unshift({ id: chatId, titulo: "Nuevo Chat", msgs: [] });
+  guardarTodo(); pintar(); pintarChatsLateral();
+  document.getElementById("drawer").style.display = "none";
+};
+document.getElementById("btn-mem").onclick = () => {
+  memoria = document.getElementById("mem-txt").value.trim();
+  localStorage.setItem("memoria", memoria);
+  alert("Memoria guardada");
+};
+
+document.getElementById("b-auto").onclick = function() {
+  autoVoz = !autoVoz; this.classList.toggle("on", autoVoz);
+  if (!autoVoz && window.VozNativa) window.VozNativa.callar();
+setExp(emocionActual, autoVoz ? "Conversación Fluida ON" : "Modo Manual");
+};
 document.getElementById("b-web").onclick = function() { webOn = !webOn; this.classList.toggle("on", webOn); setExp("", webOn ? "Web Activa" : "Chat Normal"); };
 document.getElementById("b-cara").onclick = function() { caraOn = !caraOn; this.classList.toggle("on", caraOn); cara.style.display = caraOn ? "flex" : "none"; };
 document.getElementById("b-voz").onclick = () => { if (window.VozNativa) window.VozNativa.callar(); setExp(emocionActual, "Silenciado"); };
-document.getElementById("b-del").onclick = () => { if (window.VozNativa) window.VozNativa.callar(); localStorage.clear(); location.reload(); };
 document.getElementById("b-gal").onclick = () => document.getElementById("f-gal").click();
 document.getElementById("b-cam").onclick = () => document.getElementById("f-cam").click();
 document.getElementById("f-gal").onchange = function() { cargarArchivo(this); };
