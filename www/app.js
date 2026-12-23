@@ -4,10 +4,12 @@ const Z = 0;
 
 const chat = document.getElementById("chat"), inp = document.getElementById("t"), btn = document.getElementById("s");
 const cara = document.getElementById("cara"), est = document.getElementById("est"), selIA = document.getElementById("ia");
-let caraOn = true, webOn = false, emocionActual = "", modGroq = "";
+let caraOn = true, webOn = true, emocionActual = "", modGroq = "";
 let h = JSON.parse(localStorage.getItem("h") || "[]");
 selIA.value = localStorage.getItem("ia") || "auto";
 selIA.onchange = () => localStorage.setItem("ia", selIA.value);
+
+document.getElementById("b-web").classList.toggle("on", webOn);
 
 function setExp(clase, texto) { cara.className = clase; est.textContent = texto; }
 window.finDeVoz = () => setExp(emocionActual, "Listo");
@@ -47,13 +49,16 @@ async function escuchar() {
 
 async function pedirGroq(mensajes, esVision) {
   const base = "https://" + ["api", "groq", "com"].join(".") + "/openai/v1";
-  let modelo = esVision ? "meta-llama/llama-4-scout-17b-16e-instruct" : modGroq;
-  if (!modelo) {
-    const mData = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } }).then(r => r.json());
-    const activos = (mData.data || []).map(x => x.id).filter(id => !id.includes("whisper") && !id.includes("guard") && !id.includes("tts"));
-    modGroq = activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z];
-    modelo = modGroq;
-  }
+  const mData = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } }).then(r => r.json());
+  const activos = (mData.data || []).map(x => x.id).filter(id => !id.includes("whisper") && !id.includes("guard") && !id.includes("tts"));
+  
+  let modelo = esVision
+    ? activos.find(id => id.includes("vision") || id.includes("vl") || id.includes("scout") || id.includes("maverick"))
+    : (modGroq || activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z]);
+
+  if (!modelo) throw new Error("Groq sin modelo compatible");
+  if (!esVision) modGroq = modelo;
+
   const res = await fetch(base + "/chat/completions", {
     method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GK },
     body: JSON.stringify({ model: modelo, messages: mensajes })
@@ -86,11 +91,13 @@ async function enviar() {
     if (accion) { emocionActual = "alegre"; h.push({ r: "b", t: accion }); localStorage.setItem("h", JSON.stringify(h.slice(-20))); pintar(); leerParrafo(accion); return; }
   }
 
-  btn.disabled = true; setExp("pensando", "Pensando...");
+  btn.disabled = true; setExp("pensando", "Buscando y pensando...");
   let contextoWeb = (webOn && txt) ? await buscarEnRed(txt) : "";
   const hoy = new Date().toLocaleDateString("es-CL");
   const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis.";
-  const sys = contextoWeb ? `${regla} Hoy: ${hoy}. Responde en español usando estos datos:\n${contextoWeb}` : `${regla} Eres un asistente IA amigable. Hoy: ${hoy}. Responde en español.`;
+  const sys = contextoWeb
+    ? `${regla} Fecha actual: ${hoy}. Responde en español usando PRIORITARIAMENTE los datos recientes encontrados en internet abajo y cita las fuentes:\n${contextoWeb}`
+    : `${regla} Eres un asistente IA amigable. Fecha actual: ${hoy}. Responde en español.`;
 
   const historial = [{ role: "system", content: sys }];
   h.filter(x => !x.img).slice(-6, -1).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
@@ -98,7 +105,10 @@ async function enviar() {
   historial.push(esVision ? { role: "user", content: [{ type: "text", text: txt || "Describe esta imagen" }, { type: "image_url", image_url: { url: adjActual.data } }] } : { role: "user", content: adjActual ? `${txt}\n\n[${adjActual.nombre}]:\n${adjActual.data}` : txt });
 
   try {
-    let resp = (selIA.value === "groq" || esVision) ? await pedirGroq(historial, esVision) : (selIA.value === "or") ? await pedirOpenRouter(historial) : await pedirGroq(historial, false).catch(() => pedirOpenRouter(historial));
+    let resp = (selIA.value === "or")
+      ? await pedirOpenRouter(historial)
+      : await pedirGroq(historial, esVision).catch(() => pedirOpenRouter(historial));
+
     emocionActual = resp.includes("[ALEGRE]") ? "alegre" : resp.includes("[SORPRESA]") ? "sorpresa" : resp.includes("[SERIO]") ? "serio" : resp.includes("[PENSANDO]") ? "pensando" : "";
     const textoLimpio = resp.replace("[ALEGRE]", "").replace("[SORPRESA]", "").replace("[SERIO]", "").replace("[PENSANDO]", "").trim();
     h.push({ r: "b", t: textoLimpio }); setExp(emocionActual, "Listo");
