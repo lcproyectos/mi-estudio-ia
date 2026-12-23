@@ -8,11 +8,13 @@ const btn = document.getElementById("s");
 const mic = document.getElementById("mic");
 const cara = document.getElementById("cara");
 const est = document.getElementById("est");
+const selIA = document.getElementById("ia");
 
 let caraOn = true;
 let vozOn = true;
-let audioActual = null;
 let h = JSON.parse(localStorage.getItem("h") || "[]");
+selIA.value = localStorage.getItem("ia") || "auto";
+selIA.onchange = () => localStorage.setItem("ia", selIA.value);
 
 function setExp(clase, texto) {
   cara.className = clase;
@@ -31,26 +33,33 @@ function pintar() {
 }
 
 function hablar(txt) {
-  if (!vozOn) return;
-  if (audioActual) { audioActual.pause(); audioActual = null; }
-  const limpio = txt.replace(/[*#_`]/g, "").slice(0, 195);
-  const host = ["translate", "google", "com"].join(".");
-  const url = "https://" + host + "/translate_tts?ie=UTF-8&tl=es&client=tw-ob&q=" + encodeURIComponent(limpio);
-  audioActual = new Audio(url);
+  if (!vozOn || !window.speechSynthesis) {
+    if (caraOn) setTimeout(escuchar, 500);
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const limpio = txt.replace(/[*#_`]/g, "");
+  const u = new SpeechSynthesisUtterance(limpio);
+  const voces = window.speechSynthesis.getVoices();
+  const vozEs = voces.find(v => v.lang.includes("es"));
+  if (vozEs) u.voice = vozEs;
+  u.lang = "es-ES";
+  u.rate = 1.05;
+
   setExp("hablando", "Hablando...");
-  audioActual.onended = () => {
+  u.onend = () => {
     setExp("", "Listo para escucharte");
-    if (caraOn) setTimeout(escuchar, 400);
+    if (caraOn) setTimeout(escuchar, 500);
   };
-  audioActual.onerror = () => {
+  u.onerror = () => {
     setExp("", "Listo para escucharte");
-    if (caraOn) setTimeout(escuchar, 400);
+    if (caraOn) setTimeout(escuchar, 500);
   };
-  audioActual.play().catch(() => setExp("", "Listo"));
+  window.speechSynthesis.speak(u);
 }
 
 async function escuchar() {
-  if (audioActual) { audioActual.pause(); audioActual = null; }
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
   const SRN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition;
   if (SRN) {
     try {
@@ -68,7 +77,6 @@ async function escuchar() {
       return;
     }
   }
-  alert("Micrófono activo al compilar en Android");
 }
 
 async function pedirGroq(mensajes) {
@@ -104,7 +112,10 @@ async function pedirOpenRouter(mensajes) {
 async function enviar() {
   const txt = inp.value.trim();
   if (!txt) return;
-  if (audioActual) { audioActual.pause(); audioActual = null; }
+  // Desbloquea el audio de Android en el primer toque
+  if (window.speechSynthesis && window.speechSynthesis.getVoices().length === Z) {
+    window.speechSynthesis.getVoices();
+  }
   h.push({ r: "u", t: txt });
   inp.value = "";
   pintar();
@@ -114,12 +125,15 @@ async function enviar() {
   const historial = [{ role: "system", content: "Eres un asistente de voz tipo Alexa llamado Jarvis. Responde en español de forma breve, natural y directa." }];
   h.slice(-8).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
 
+  const modo = selIA.value;
   try {
     let resp = null;
-    try {
+    if (modo === "groq") {
       resp = await pedirGroq(historial);
-    } catch (e1) {
+    } else if (modo === "or") {
       resp = await pedirOpenRouter(historial);
+    } else {
+      try { resp = await pedirGroq(historial); } catch (e1) { resp = await pedirOpenRouter(historial); }
     }
     h.push({ r: "b", t: resp });
     hablar(resp);
@@ -141,10 +155,10 @@ document.getElementById("b-cara").onclick = function() {
 document.getElementById("b-voz").onclick = function() {
   vozOn = !vozOn;
   this.classList.toggle("on", vozOn);
-  if (!vozOn && audioActual) { audioActual.pause(); audioActual = null; }
+  if (!vozOn && window.speechSynthesis) window.speechSynthesis.cancel();
 };
 document.getElementById("b-del").onclick = () => {
-  if (audioActual) audioActual.pause();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
   localStorage.clear();
   location.reload();
 };
