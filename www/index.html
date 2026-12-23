@@ -3,20 +3,27 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Mi Estudio IA</title>
+<script src="https://jsdelivr.net"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#050811;color:#fff;display:flex;flex-direction:column;height:100vh;overflow:hidden}
 header{background:#0f172a;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;gap:4px}
-select{background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:6px;border-radius:8px;font-size:0.78rem;font-weight:bold;max-width:130px}
+select{background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:6px;border-radius:8px;font-size:0.78rem;font-weight:bold;max-width:110px}
 .btn{background:#1e293b;color:#fff;border:1px solid #334155;padding:6px 8px;border-radius:8px;font-size:0.8rem}
 .btn.on{background:#0284c7;border-color:#38bdf8}
-#cara{display:flex;background:radial-gradient(circle,#0f172a 0%,#050811 85%);padding:14px;flex-direction:column;align-items:center;border-bottom:1px solid #1e293b}
+#drawer{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:50}
+#drawer-box{width:275px;height:100%;background:#0f172a;padding:14px;display:flex;flex-direction:column;gap:10px;border-right:1px solid #1e293b}
+#lista-chats{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.chat-item{padding:9px;background:#1e293b;border-radius:8px;font-size:0.84rem;display:flex;justify-content:space-between;align-items:center}
+.chat-item.act{border:1px solid #38bdf8;background:#0c4a6e}
+#mem-txt{width:100%;height:70px;background:#050811;color:#fff;border:1px solid #334155;border-radius:8px;padding:8px;font-size:0.8rem}
+#cara{display:flex;background:radial-gradient(circle,#0f172a 0%,#050811 85%);padding:12px;flex-direction:column;align-items:center;border-bottom:1px solid #1e293b}
 .cejas{display:flex;gap:38px;margin-bottom:4px}
 .ceja{width:38px;height:5px;background:#38bdf8;border-radius:4px;transition:0.25s}
-.ojos{display:flex;gap:36px;margin-bottom:12px}
+.ojos{display:flex;gap:36px;margin-bottom:10px}
 .ojo{width:40px;height:40px;background:#38bdf8;border-radius:50%;box-shadow:0 0 18px #38bdf8;transition:0.25s;animation:parpadeo 4.5s infinite}
 .boca{width:48px;height:8px;background:#38bdf8;border-radius:20px;box-shadow:0 0 14px #38bdf8;transition:0.2s}
-#est{margin-top:8px;font-size:0.72rem;color:#38bdf8;font-weight:bold;text-transform:uppercase;letter-spacing:1px}
+#est{margin-top:6px;font-size:0.7rem;color:#38bdf8;font-weight:bold;text-transform:uppercase;letter-spacing:1px}
 .escuchando .ojo,.escuchando .ceja{background:#ef4444;box-shadow:0 0 20px #ef4444}
 .escuchando .ojo{transform:scale(1.1);animation:none}
 .escuchando .boca{background:#ef4444;width:20px;height:20px;border-radius:50%}
@@ -39,9 +46,14 @@ select{background:#1e293b;color:#38bdf8;border:1px solid #334155;padding:6px;bor
 @keyframes mirar{0%{transform:translateX(-8px)}100%{transform:translateX(8px)}}
 @keyframes hablarAnim{0%{height:7px;width:40px}100%{height:24px;width:58px}}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:85%;padding:10px 14px;border-radius:12px;white-space:pre-wrap;line-height:1.4;font-size:0.94rem}
-.u{background:#0284c7;align-self:flex-end}
+.msg{max-width:88%;padding:10px 14px;border-radius:12px;line-height:1.45;font-size:0.93rem;word-wrap:break-word}
+.u{background:#0284c7;align-self:flex-end;white-space:pre-wrap}
 .b{background:#1e293b;align-self:flex-start;border:1px solid #334155}
+.b p{margin-bottom:6px}
+.b ul,.b ol{margin-left:18px;margin-bottom:6px}
+.b pre{background:#090d16;padding:10px;border-radius:8px;overflow-x:auto;margin:6px 0;border:1px solid #334155}
+.b code{font-family:monospace;font-size:0.84rem;color:#38bdf8}
+.copy-btn{background:#1e293b;color:#fff;border:1px solid #475569;padding:3px 7px;border-radius:4px;font-size:0.7rem;margin-bottom:4px;display:inline-block}
 .msg img{width:100%;border-radius:8px;margin-bottom:6px;display:block}
 #adj{display:none;background:#1e293b;padding:6px 12px;font-size:0.8rem;color:#38bdf8;justify-content:space-between;align-items:center}
 footer{background:#0f172a;padding:8px;display:flex;gap:5px;align-items:center}
@@ -51,17 +63,32 @@ input#t{flex:1;padding:10px 12px;border-radius:20px;border:1px solid #334155;bac
 </style>
 </head>
 <body>
+<div id="drawer">
+  <div id="drawer-box">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>💬 Mis Chats</b><button class="btn" id="d-close">✖</button></div>
+    <button class="btn on" id="btn-nuevo">+ Nuevo Chat</button>
+    <div id="lista-chats"></div>
+    <div style="border-top:1px solid #1e293b;padding-top:8px">
+      <div style="font-size:0.75rem;color:#94a3b8;margin-bottom:4px">🧠 Memoria Permanente (Sobre ti):</div>
+      <textarea id="mem-txt" placeholder="Ej: Vivo en Rancagua, me gusta el cine de acción..."></textarea>
+      <button class="btn on" style="width:100%;margin-top:4px" id="btn-mem">Guardar Memoria</button>
+    </div>
+  </div>
+</div>
 <header>
-  <select id="ia">
-    <option value="auto">⚡ Auto</option>
-    <option value="groq">🚀 Groq</option>
-    <option value="or">🧠 OpenRouter</option>
-  </select>
+  <div style="display:flex;gap:4px;align-items:center">
+    <button class="btn" id="b-menu">☰</button>
+    <select id="ia">
+      <option value="auto">⚡ Auto</option>
+      <option value="groq">🚀 Groq</option>
+      <option value="or">🧠 OpenRouter</option>
+    </select>
+  </div>
   <div>
-    <button class="btn" id="b-web">🌐</button>
+    <button class="btn on" id="b-auto">🗣️</button>
+    <button class="btn on" id="b-web">🌐</button>
     <button class="btn on" id="b-cara">🤖</button>
-    <button class="btn on" id="b-voz">🔊</button>
-    <button class="btn" id="b-del">🗑️</button>
+    <button class="btn on" id="b-voz">🔇</button>
   </div>
 </header>
 <div id="cara">
@@ -73,12 +100,12 @@ input#t{flex:1;padding:10px 12px;border-radius:20px;border:1px solid #334155;bac
 <div id="chat"></div>
 <div id="adj"><span id="adj-txt"></span><button class="btn" id="adj-x">✖</button></div>
 <footer>
-  <input type="file" id="f-gal" style="display:none" accept="image/*,.txt,.csv,.json,.md,.js,.py">
+  <input type="file" id="f-gal" style="display:none" accept="image/*,.txt,.csv,.json,.md,.js,.py,.html">
   <input type="file" id="f-cam" style="display:none" accept="image/*" capture="environment">
   <button class="ico" id="b-gal">📎</button>
   <button class="ico" id="b-cam">📷</button>
   <button class="ico" id="mic">🎙️</button>
-  <input id="t" placeholder="Habla, escribe o adjunta...">
+  <input id="t" placeholder="Habla, escribe o pega un link...">
   <button id="s">Enviar</button>
 </footer>
 <script src="extras.js"></script>
