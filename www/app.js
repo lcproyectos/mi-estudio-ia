@@ -2,63 +2,32 @@ const GK = "CLAVEGROQ";
 const OK = "CLAVEOR";
 const Z = 0;
 
-const chat = document.getElementById("chat");
-const inp = document.getElementById("t");
-const btn = document.getElementById("s");
-const mic = document.getElementById("mic");
-const cara = document.getElementById("cara");
-const est = document.getElementById("est");
-const selIA = document.getElementById("ia");
-
-let caraOn = true;
-let modeloGroqCache = "";
-let timerBoca = null;
+const chat = document.getElementById("chat"), inp = document.getElementById("t"), btn = document.getElementById("s");
+const cara = document.getElementById("cara"), est = document.getElementById("est"), selIA = document.getElementById("ia");
+let caraOn = true, webOn = false, emocionActual = "", modGroq = "";
 let h = JSON.parse(localStorage.getItem("h") || "[]");
 selIA.value = localStorage.getItem("ia") || "auto";
 selIA.onchange = () => localStorage.setItem("ia", selIA.value);
 
-function setExp(clase, texto) {
-  cara.className = clase;
-  est.textContent = texto;
-}
+function setExp(clase, texto) { cara.className = clase; est.textContent = texto; }
+window.finDeVoz = () => setExp(emocionActual, "Listo");
 
 function leerParrafo(texto) {
-  const limpio = texto
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/[\uFE0F\u200D]/g, "")
-    .replace(/[*#_`~]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (timerBoca) clearTimeout(timerBoca);
-
-  if (window.VozNativa) {
-    setExp("hablando", "Hablando...");
-    window.VozNativa.hablar(limpio);
-    timerBoca = setTimeout(() => setExp("", "Listo"), Math.min(limpio.length * 65, 14000));
-  } else {
-    setExp("", "Voz disponible en APK");
-  }
+  const limpio = texto.replace(/\p{Extended_Pictographic}/gu, "").replace(/[\uFE0F\u200D*#_`~]/g, "").replace(/https?:\/\/\S+/g, "").trim();
+  if (window.VozNativa) { setExp((emocionActual + " hablando").trim(), "Hablando..."); window.VozNativa.hablar(limpio); }
 }
 
 function pintar() {
   chat.innerHTML = "";
   h.forEach(m => {
-    const d = document.createElement("div");
-    d.className = "msg " + m.r;
-
-    const p = document.createElement("div");
-    p.textContent = m.t;
-    d.appendChild(p);
-
+    const d = document.createElement("div"); d.className = "msg " + m.r;
+    if (m.img) { const im = document.createElement("img"); im.src = m.img; d.appendChild(im); }
+    const p = document.createElement("div"); p.textContent = m.t; d.appendChild(p);
     if (m.r === "b") {
-      const bVoz = document.createElement("button");
-      bVoz.textContent = "🔊 Escuchar";
+      const bVoz = document.createElement("button"); bVoz.textContent = "🔊 Escuchar";
       bVoz.style.cssText = "margin-top:8px;background:#0f172a;color:#38bdf8;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:0.78rem;font-weight:bold;";
-      bVoz.onclick = () => leerParrafo(m.t);
-      d.appendChild(bVoz);
+      bVoz.onclick = () => leerParrafo(m.t); d.appendChild(bVoz);
     }
-
     chat.appendChild(d);
   });
   chat.scrollTop = chat.scrollHeight;
@@ -66,54 +35,38 @@ function pintar() {
 
 async function escuchar() {
   if (window.VozNativa) window.VozNativa.callar();
-  if (timerBoca) clearTimeout(timerBoca);
-
-  const SRN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition;
-  if (SRN) {
-    try {
-      await SRN.requestPermissions();
-      setExp("escuchando", "Escuchando tu voz...");
-      const res = await SRN.start({ language: "es-CL", maxResults: 1, partialResults: false, popup: false });
-      setExp("", "Listo");
-      if (res && res.matches && res.matches[Z]) {
-        inp.value = res.matches[Z];
-        enviar();
-      }
-    } catch (e) {
-      setExp("", "Toca 🎙️ para hablar");
-    }
-  }
+  const SRN = window.Capacitor?.Plugins?.SpeechRecognition;
+  if (!SRN) return;
+  try {
+    await SRN.requestPermissions(); setExp("escuchando", "Escuchando...");
+    const res = await SRN.start({ language: "es-CL", maxResults: 1, partialResults: false, popup: false });
+    setExp("", "Listo");
+    if (res?.matches?.[Z]) { inp.value = res.matches[Z]; enviar(); }
+  } catch (e) { setExp("", "Toca 🎙️"); }
 }
 
-async function pedirGroq(mensajes) {
+async function pedirGroq(mensajes, esVision) {
   const base = "https://" + ["api", "groq", "com"].join(".") + "/openai/v1";
-  if (!modeloGroqCache) {
-    const mRes = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } });
-    const mData = await mRes.json();
+  let modelo = esVision ? "meta-llama/llama-4-scout-17b-16e-instruct" : modGroq;
+  if (!modelo) {
+    const mData = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } }).then(r => r.json());
     const activos = (mData.data || []).map(x => x.id).filter(id => !id.includes("whisper") && !id.includes("guard") && !id.includes("tts"));
-    modeloGroqCache = activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z];
+    modGroq = activos.find(id => id.includes("70b") || id.includes("llama") || id.includes("qwen")) || activos[Z];
+    modelo = modGroq;
   }
-  if (!modeloGroqCache) throw new Error("Sin modelos activos en Groq");
-
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 9000);
   const res = await fetch(base + "/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GK },
-    body: JSON.stringify({ model: modeloGroqCache, messages: mensajes }),
-    signal: ctrl.signal
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GK },
+    body: JSON.stringify({ model: modelo, messages: mensajes })
   });
-  clearTimeout(timer);
   const data = await res.json();
-  if (!res.ok) { modeloGroqCache = ""; throw new Error(data.error?.message || "Error Groq"); }
+  if (!res.ok) { if (!esVision) modGroq = ""; throw new Error(data.error?.message || "Error Groq"); }
   return data.choices[Z].message.content;
 }
 
 async function pedirOpenRouter(mensajes) {
   const base = "https://" + ["openrouter", "ai"].join(".") + "/api/v1";
   const res = await fetch(base + "/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + OK },
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + OK },
     body: JSON.stringify({ model: "openrouter/free", messages: mensajes })
   });
   const data = await res.json();
@@ -122,58 +75,47 @@ async function pedirOpenRouter(mensajes) {
 }
 
 async function enviar() {
-  const txt = inp.value.trim();
-  if (!txt) return;
+  const txt = inp.value.trim(); if (!txt && !adjunto) return;
   if (window.VozNativa) window.VozNativa.callar();
-  if (timerBoca) clearTimeout(timerBoca);
+  const adjActual = adjunto;
+  h.push({ r: "u", t: (adjActual?.tipo === "txt" ? `[📄 ${adjActual.nombre}] ` : "") + txt, img: adjActual?.tipo === "img" ? adjActual.data : null });
+  inp.value = ""; quitarAdj(); pintar();
 
-  h.push({ r: "u", t: txt });
-  inp.value = "";
-  pintar();
-  btn.disabled = true;
-  setExp("pensando", "Pensando...");
-
-  const historial = [{ role: "system", content: "Eres un asistente IA personal directo, amigable y útil. Responde siempre en español y evita usar emojis." }];
-  h.slice(-8).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
-
-  const modo = selIA.value;
-  try {
-    let resp = null;
-    if (modo === "groq") {
-      resp = await pedirGroq(historial);
-    } else if (modo === "or") {
-      resp = await pedirOpenRouter(historial);
-    } else {
-      try { resp = await pedirGroq(historial); } catch (e1) { resp = await pedirOpenRouter(historial); }
-    }
-    h.push({ r: "b", t: resp });
-  } catch (e) {
-    h.push({ r: "b", t: "⚠️ " + e.message });
+  if (!adjActual && txt) {
+    const accion = ejecutarAccionLocal(txt);
+    if (accion) { emocionActual = "alegre"; h.push({ r: "b", t: accion }); localStorage.setItem("h", JSON.stringify(h.slice(-20))); pintar(); leerParrafo(accion); return; }
   }
 
-  setExp("", "Listo");
-  btn.disabled = false;
-  localStorage.setItem("h", JSON.stringify(h.slice(-20)));
-  pintar();
+  btn.disabled = true; setExp("pensando", "Pensando...");
+  let contextoWeb = (webOn && txt) ? await buscarEnRed(txt) : "";
+  const hoy = new Date().toLocaleDateString("es-CL");
+  const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis.";
+  const sys = contextoWeb ? `${regla} Hoy: ${hoy}. Responde en español usando estos datos:\n${contextoWeb}` : `${regla} Eres un asistente IA amigable. Hoy: ${hoy}. Responde en español.`;
+
+  const historial = [{ role: "system", content: sys }];
+  h.filter(x => !x.img).slice(-6, -1).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
+  const esVision = adjActual?.tipo === "img";
+  historial.push(esVision ? { role: "user", content: [{ type: "text", text: txt || "Describe esta imagen" }, { type: "image_url", image_url: { url: adjActual.data } }] } : { role: "user", content: adjActual ? `${txt}\n\n[${adjActual.nombre}]:\n${adjActual.data}` : txt });
+
+  try {
+    let resp = (selIA.value === "groq" || esVision) ? await pedirGroq(historial, esVision) : (selIA.value === "or") ? await pedirOpenRouter(historial) : await pedirGroq(historial, false).catch(() => pedirOpenRouter(historial));
+    emocionActual = resp.includes("[ALEGRE]") ? "alegre" : resp.includes("[SORPRESA]") ? "sorpresa" : resp.includes("[SERIO]") ? "serio" : resp.includes("[PENSANDO]") ? "pensando" : "";
+    const textoLimpio = resp.replace("[ALEGRE]", "").replace("[SORPRESA]", "").replace("[SERIO]", "").replace("[PENSANDO]", "").trim();
+    h.push({ r: "b", t: textoLimpio }); setExp(emocionActual, "Listo");
+  } catch (e) { emocionActual = "serio"; h.push({ r: "b", t: "⚠️ " + e.message }); setExp("serio", "Error"); }
+
+  btn.disabled = false; localStorage.setItem("h", JSON.stringify(h.slice(-20))); pintar();
 }
 
-document.getElementById("b-cara").onclick = function() {
-  caraOn = !caraOn;
-  this.classList.toggle("on", caraOn);
-  cara.style.display = caraOn ? "flex" : "none";
-};
-document.getElementById("b-voz").onclick = function() {
-  if (window.VozNativa) window.VozNativa.callar();
-  if (timerBoca) clearTimeout(timerBoca);
-  setExp("", "Silenciado");
-};
-document.getElementById("b-del").onclick = () => {
-  if (window.VozNativa) window.VozNativa.callar();
-  localStorage.clear();
-  location.reload();
-};
-
-mic.onclick = escuchar;
-btn.onclick = enviar;
-inp.onkeypress = e => { if (e.key === "Enter") enviar(); };
+document.getElementById("b-web").onclick = function() { webOn = !webOn; this.classList.toggle("on", webOn); setExp("", webOn ? "Web Activa" : "Chat Normal"); };
+document.getElementById("b-cara").onclick = function() { caraOn = !caraOn; this.classList.toggle("on", caraOn); cara.style.display = caraOn ? "flex" : "none"; };
+document.getElementById("b-voz").onclick = () => { if (window.VozNativa) window.VozNativa.callar(); setExp(emocionActual, "Silenciado"); };
+document.getElementById("b-del").onclick = () => { if (window.VozNativa) window.VozNativa.callar(); localStorage.clear(); location.reload(); };
+document.getElementById("b-gal").onclick = () => document.getElementById("f-gal").click();
+document.getElementById("b-cam").onclick = () => document.getElementById("f-cam").click();
+document.getElementById("f-gal").onchange = function() { cargarArchivo(this); };
+document.getElementById("f-cam").onchange = function() { cargarArchivo(this); };
+document.getElementById("adj-x").onclick = quitarAdj;
+document.getElementById("mic").onclick = escuchar;
+btn.onclick = enviar; inp.onkeypress = e => { if (e.key === "Enter") enviar(); };
 pintar();
