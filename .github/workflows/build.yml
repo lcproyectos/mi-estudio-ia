@@ -24,21 +24,14 @@ jobs:
           java-version: '17'
 
       - name: Instalar y preparar Android
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
-          SERPER_KEY: ${{ secrets.SERPER_KEY }}
         run: |
           npm install --legacy-peer-deps
-          python3 -c '
-          import os
-          for path, mapping in [("www/app.js", {"CLAVEGROQ":"GROQ_API_KEY","CLAVEOR":"OPENROUTER_API_KEY","CLAVEGEMINI":"GEMINI_API_KEY"}), ("www/extras.js", {"CLAVETAVILY":"TAVILY_API_KEY","CLAVESERPER":"SERPER_KEY"})]:
-              with open(path, "r") as f: txt = f.read()
-              for k, env in mapping.items(): txt = txt.replace(k, os.environ.get(env, "").strip())
-              with open(path, "w") as f: f.write(txt)
-          '
+          sed -i "s#CLAVEGROQ#${{ secrets.GROQ_API_KEY }}#g" www/app.js
+          sed -i "s#CLAVEOR#${{ secrets.OPENROUTER_API_KEY }}#g" www/app.js
+          sed -i "s#CLAVEGEMINI#${{ secrets.GEMINI_API_KEY }}#g" www/app.js
+          sed -i "s#CLAVETAVILY#${{ secrets.TAVILY_API_KEY }}#g" www/extras.js
+          sed -i "s#CLAVESERPER#${{ secrets.SERPER_KEY }}#g" www/extras.js
+          if grep -q "CLAVEGEMINI" www/app.js; then echo "ERROR: CLAVEGEMINI no se reemplazo"; exit 1; fi
           npx cap add android
           npx cap sync
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.FLASHLIGHT" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" \/>/' android/app/src/main/AndroidManifest.xml
