@@ -1,5 +1,6 @@
 const GK = "CLAVEGROQ";
 const OK = "CLAVEOR";
+const GEMK = "CLAVEGEMINI";
 const Z = 0;
 
 const chat = document.getElementById("chat"), inp = document.getElementById("t"), btn = document.getElementById("s");
@@ -119,6 +120,28 @@ async function escuchar() {
   } catch (e) { setExp("", "Toca 🎙️"); }
 }
 
+async function pedirGemini(sys, historial, txt, adjActual) {
+  if (!GEMK || GEMK === "CLAVEGEMINI") throw new Error("Sin clave Gemini");
+  const gHost = ["generativelanguage", "googleapis", "com"].join(".");
+  const url = `https://${gHost}/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMK}`;
+  
+  let parts = [{ text: `${sys}\n\nHistorial reciente:\n${historial.slice(1).map(m => m.role + ": " + (typeof m.content === "string" ? m.content : txt)).join("\n")}\n\nUsuario: ${txt}` }];
+  if (adjActual?.tipo === "img") {
+    const b64 = adjActual.data.split(",")[1];
+    parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
+  } else if (adjActual?.tipo === "txt") {
+    parts[Z].text += `\n\n[Archivo ${adjActual.nombre}]:\n${adjActual.data}`;
+  }
+
+  const res = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: parts }] })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || "Error Gemini");
+  return data.candidates[Z].content.parts[Z].text;
+}
+
 async function pedirGroq(mensajes, esVision) {
   const base = "https://" + ["api", "groq", "com"].join(".") + "/openai/v1";
   const mData = await fetch(base + "/models", { headers: { "Authorization": "Bearer " + GK } }).then(r => r.json());
@@ -173,7 +196,7 @@ async function enviar() {
   let contextoWeb = (webOn && txt) ? await buscarEnRed(txt) : "";
   if (webOn && txt && !contextoWeb && !adjActual) {
     emocionActual = "serio";
-    ses.msgs.push({ r: "b", t: "⚠️ El buscador web no devolvió resultados (verifica tu conexión o clave Tavily)." });
+    ses.msgs.push({ r: "b", t: "⚠️ El buscador web no devolvió resultados (verifica tu conexión)." });
     setExp("serio", "Sin resultados web");
     btn.disabled = false; guardarTodo(); pintar();
     return;
@@ -183,39 +206,49 @@ async function enviar() {
   const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis. Asume la fecha indicada como real y actual sin cuestionarla.";
   const memStr = memoria ? `\nDATOS DEL USUARIO: ${memoria}` : "";
   const sys = contextoWeb
-    ? `${regla} Fecha actual: ${hoy}.${memStr}\nResponde en español usando PRIORITARIAMENTE estos datos recientes:\n${contextoWeb}`
-    : `${regla} Eres un asistente IA personal amigable y directo. Fecha actual: ${hoy}.${memStr}\nResponde en español.`;
+    ? `${regla} Fecha: ${hoy}.${memStr}\nResponde en español usando PRIORITARIAMENTE estos datos recientes:\n${contextoWeb}`
+    : `${regla} Eres un asistente IA personal amigable y directo. Fecha: ${hoy}.${memStr}\nResponde en español.`;
 
   const historial = [{ role: "system", content: sys }];
   ses.msgs.filter(x => !x.img).slice(-6, -1).forEach(x => historial.push({ role: x.r === "u" ? "user" : "assistant", content: x.t }));
   const esVision = adjActual?.tipo === "img";
   historial.push(esVision ? { role: "user", content: [{ type: "text", text: txt || "Describe esta imagen" }, { type: "image_url", image_url: { url: adjActual.data } }] } : { role: "user", content: adjActual ? `${txt}\n\n[${adjActual.nombre}]:\n${adjActual.data}` : txt });
 
+  const mSel = selIA.value;
   try {
-    let resp = (selIA.value === "or")
-      ? await pedirOpenRouter(historial)
-      : await pedirGroq(historial, esVision).catch(() => pedirOpenRouter(historial));
-
-    emocionActual = resp.includes("[ALEGRE]") ? "alegre" : resp.includes("[SORPRESA]") ? "sorpresa" : resp.includes("[SERIO]") ? "serio" : resp.includes("[PENSANDO]") ? "pensando" : "";
-    const textoLimpio = resp.replace("[ALEGRE]", "").replace("[SORPRESA]", "").replace("[SERIO]", "").replace("[PENSANDO]", "").trim();
-    ses.msgs.push({ r: "b", t: textoLimpio });
-    setExp(emocionActual, "Listo");
-    guardarTodo(); pintar();
-    if (autoVoz) leerParrafo(textoLimpio);
-  } catch (e) {
-    emocionActual = "serio"; ses.msgs.push({ r: "b", t: "⚠️ " + e.message });
-    setExp("serio", "Error"); guardarTodo(); pintar();
-  }
-  btn.disabled = false;
+    let resp = null;
+    if (mSel === "gem") {
+      resp = await pedirGemini(sys, historial, txt, adjActual);
+    } else if (mSel === "groq") {
+      resp = await pedirGroq(historial, esVision);
+    } else if (mSel === "or") {
+resp = await pedirOpenRouter(historial);
+} else {
+try { resp = await pedirGemini(sys, historial, txt, adjActual); }
+catch (e1) {
+try { resp = await pedirGroq(historial, esVision); }
+catch (e2) { resp = await pedirOpenRouter(historial); }
 }
-
+}
+emocionActual = resp.includes("[ALEGRE]") ? "alegre" : resp.includes("[SORPRESA]") ? "sorpresa" : resp.includes("[SERIO]") ? "serio" : resp.includes("[PENSANDO]") ? "pensando" : "";
+const textoLimpio = resp.replace("[ALEGRE]", "").replace("[SORPRESA]", "").replace("[SERIO]", "").replace("[PENSANDO]", "").trim();
+ses.msgs.push({ r: "b", t: textoLimpio });
+setExp(emocionActual, "Listo");
+guardarTodo(); pintar();
+if (autoVoz) leerParrafo(textoLimpio);
+} catch (e) {
+emocionActual = "serio"; ses.msgs.push({ r: "b", t: "⚠️ " + e.message });
+setExp("serio", "Error"); guardarTodo(); pintar();
+}
+btn.disabled = false;
+}
 document.getElementById("b-menu").onclick = () => { pintarChatsLateral(); document.getElementById("drawer").style.display = "block"; };
 document.getElementById("d-close").onclick = () => document.getElementById("drawer").style.display = "none";
 document.getElementById("btn-nuevo").onclick = () => {
-  chatId = "c_" + Date.now();
-  sesiones.unshift({ id: chatId, titulo: "Nuevo Chat", msgs: [] });
-  guardarTodo(); pintar(); pintarChatsLateral();
-  document.getElementById("drawer").style.display = "none";
+chatId = "c_" + Date.now();
+sesiones.unshift({ id: chatId, titulo: "Nuevo Chat", msgs: [] });
+guardarTodo(); pintar(); pintarChatsLateral();
+document.getElementById("drawer").style.display = "none";
 };
 document.getElementById("btn-mem").onclick = () => {
 memoria = document.getElementById("mem-txt").value.trim();
