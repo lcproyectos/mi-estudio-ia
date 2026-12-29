@@ -113,7 +113,6 @@ async function buscarEnRed(consulta) {
   const anio = new Date().getFullYear();
   const queryActual = `${consulta} ${anio}`;
 
-  // 1. Tavily Search (Modo Basic: 1,000 búsquedas/mes)
   if (TK && TK !== "CLAVETAVILY") {
     try {
       const res = await fetch("https://" + ["api", "tavily", "com"].join(".") + "/search", {
@@ -129,7 +128,6 @@ async function buscarEnRed(consulta) {
     } catch (e) {}
   }
 
-  // 2. Serper.dev (2,500 búsquedas reales de Google Search gratis)
   if (SK && SK !== "CLAVESERPER") {
     try {
       const res = await fetch("https://" + ["google", "serper", "dev"].join(".") + "/search", {
@@ -145,7 +143,6 @@ async function buscarEnRed(consulta) {
     } catch (e) {}
   }
 
-  // 3. Jina Search (Gratis sin clave)
   try {
     const jRes = await fetch(`https://${["s", "jina", "ai"].join(".")}/${encodeURIComponent(queryActual)}`);
     if (jRes.ok) {
@@ -154,7 +151,6 @@ async function buscarEnRed(consulta) {
     }
   } catch (e) {}
 
-  // 4. Respaldo Final Ilimitado: Google News Chile Nativo
   try {
     const gnHost = ["news", "google", "com"].join(".");
     const rssUrl = `https://${gnHost}/rss/search?q=${encodeURIComponent(queryActual)}&hl=es-419&gl=CL&ceid=CL:es-419`;
