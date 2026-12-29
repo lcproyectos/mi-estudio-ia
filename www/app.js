@@ -121,11 +121,9 @@ async function escuchar() {
 }
 
 async function pedirGemini(sys, historial, txt, adjActual) {
-  if (!GEMK || GEMK.includes("CLAVE")) throw new Error("Sin clave Gemini (" + GEMK.slice(0, 5) + ")");
-  const esAQ = GEMK.startsWith("AQ.");
-  const gHost = esAQ ? ["aiplatform", "googleapis", "com"].join(".") : ["generativelanguage", "googleapis", "com"].join(".");
-  const gPath = esAQ ? "/v1/publishers/google/models/gemini-2.5-flash:generateContent" : "/v1beta/models/gemini-2.5-flash:generateContent";
-  const url = `https://${gHost}${gPath}?key=${GEMK}`;
+  if (!GEMK || GEMK.includes("CLAVE")) throw new Error("Sin clave Gemini");
+  const gHost = ["generativelanguage", "googleapis", "com"].join(".");
+  const url = `https://${gHost}/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMK}`;
   
   let parts = [{ text: `${sys}\n\nHistorial reciente:\n${historial.slice(1).map(m => m.role + ": " + (typeof m.content === "string" ? m.content : txt)).join("\n")}\n\nUsuario: ${txt}` }];
   if (adjActual?.tipo === "img") {
@@ -195,14 +193,7 @@ async function enviar() {
   }
 
   btn.disabled = true; setExp("pensando", "Buscando y pensando...");
-  let contextoWeb = (webOn && txt) ? await buscarEnRed(txt) : "";
-  if (webOn && txt && !contextoWeb && !adjActual) {
-    emocionActual = "serio";
-    ses.msgs.push({ r: "b", t: "⚠️ El buscador web no devolvió resultados (verifica tu conexión)." });
-    setExp("serio", "Sin resultados web");
-    btn.disabled = false; guardarTodo(); pintar();
-    return;
-  }
+  let contextoWeb = (webOn && txt && txt.split(" ").length > 2) ? await buscarEnRed(txt) : "";
 
   const hoy = new Date().toLocaleDateString("es-CL");
   const regla = "Inicia tu respuesta con una etiqueta: [ALEGRE], [SORPRESA], [SERIO] o [PENSANDO]. No uses emojis. Asume la fecha indicada como real y actual sin cuestionarla.";
@@ -220,18 +211,18 @@ async function enviar() {
   try {
     let resp = null;
     if (mSel === "gem") {
-resp = await pedirGemini(sys, historial, txt, adjActual);
-} else if (mSel === "groq") {
-resp = await pedirGroq(historial, esVision);
-} else if (mSel === "or") {
-resp = await pedirOpenRouter(historial);
-} else {
-try { resp = await pedirGemini(sys, historial, txt, adjActual); }
-catch (e1) {
-try { resp = await pedirGroq(historial, esVision); }
-catch (e2) { resp = await pedirOpenRouter(historial); }
-}
-}
+      resp = await pedirGemini(sys, historial, txt, adjActual);
+    } else if (mSel === "groq") {
+      resp = await pedirGroq(historial, esVision);
+    } else if (mSel === "or") {
+      resp = await pedirOpenRouter(historial);
+    } else {
+      try { resp = await pedirGemini(sys, historial, txt, adjActual); }
+      catch (e1) {
+        try { resp = await pedirGroq(historial, esVision); }
+        catch (e2) { resp = await pedirOpenRouter(historial); }
+      }
+    }
 emocionActual = resp.includes("[ALEGRE]") ? "alegre" : resp.includes("[SORPRESA]") ? "sorpresa" : resp.includes("[SERIO]") ? "serio" : resp.includes("[PENSANDO]") ? "pensando" : "";
 const textoLimpio = resp.replace("[ALEGRE]", "").replace("[SORPRESA]", "").replace("[SERIO]", "").replace("[PENSANDO]", "").trim();
 ses.msgs.push({ r: "b", t: textoLimpio });
