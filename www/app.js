@@ -123,7 +123,7 @@ async function escuchar() {
 async function pedirGemini(sys, historial, txt, adjActual) {
   if (!GEMK || GEMK.includes("CLAVE")) throw new Error("Sin clave Gemini");
   const gHost = ["generativelanguage", "googleapis", "com"].join(".");
-  const url = `https://${gHost}/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMK}`;
+  const url = `https://${gHost}/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMK}`;
   
   let parts = [{ text: `${sys}\n\nHistorial reciente:\n${historial.slice(1).map(m => m.role + ": " + (typeof m.content === "string" ? m.content : txt)).join("\n")}\n\nUsuario: ${txt}` }];
   if (adjActual?.tipo === "img") {
