@@ -31,7 +31,7 @@ jobs:
           sed -i "s#CLAVEGEMINI#${{ secrets.GEMINI_API_KEY }}#g" www/app.js
           sed -i "s#CLAVETAVILY#${{ secrets.TAVILY_API_KEY }}#g" www/extras.js
           sed -i "s#CLAVESERPER#${{ secrets.SERPER_KEY }}#g" www/extras.js
-          if ! grep -q "AIza" www/app.js; then echo "ERROR: GEMINI_API_KEY no entro al codigo"; exit 1; fi
+          if grep -q 'GEMK = ""' www/app.js || grep -q "CLAVEGEMINI" www/app.js; then echo "ERROR: GEMINI_API_KEY vacia"; exit 1; fi
           npx cap add android
           npx cap sync
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.FLASHLIGHT" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" \/>/' android/app/src/main/AndroidManifest.xml
