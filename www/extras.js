@@ -1,4 +1,5 @@
 const TK = "CLAVETAVILY";
+const SK = "CLAVESERPER";
 const Z0 = 0;
 let adjunto = null;
 
@@ -112,36 +113,58 @@ async function buscarEnRed(consulta) {
   const anio = new Date().getFullYear();
   const queryActual = `${consulta} ${anio}`;
 
+  // 1. Tavily Search (Modo Basic: 1,000 búsquedas/mes)
   if (TK && TK !== "CLAVETAVILY") {
     try {
       const res = await fetch("https://" + ["api", "tavily", "com"].join(".") + "/search", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: TK, query: queryActual, search_depth: "advanced", include_answer: true, max_results: 5 })
+        body: JSON.stringify({ api_key: TK, query: queryActual, search_depth: "basic", include_answer: true, max_results: 5 })
       });
       if (res.ok) {
         const d = await res.json();
-        let salida = d.answer ? `RESUMEN ACTUALIZADO (${anio}): ${d.answer}\n\n` : "";
+        let salida = d.answer ? `RESUMEN TAVILY (${anio}): ${d.answer}\n\n` : "";
         if (d.results?.length) salida += d.results.map(r => `Fuente (${r.title}): ${r.content}`).join("\n\n");
         if (salida) return salida;
       }
     } catch (e) {}
   }
 
+  // 2. Serper.dev (2,500 búsquedas reales de Google Search gratis)
+  if (SK && SK !== "CLAVESERPER") {
+    try {
+      const res = await fetch("https://" + ["google", "serper", "dev"].join(".") + "/search", {
+        method: "POST", headers: { "X-API-KEY": SK, "Content-Type": "application/json" },
+        body: JSON.stringify({ q: queryActual, gl: "cl", hl: "es", num: 5 })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        let salida = d.answerBox?.answer ? `RESPUESTA GOOGLE (${anio}): ${d.answerBox.answer}\n\n` : "";
+        if (d.organic?.length) salida += d.organic.map(r => `Google (${r.title}): ${r.snippet}`).join("\n\n");
+        if (salida) return salida;
+      }
+    } catch (e) {}
+  }
+
+  // 3. Jina Search (Gratis sin clave)
+  try {
+    const jRes = await fetch(`https://${["s", "jina", "ai"].join(".")}/${encodeURIComponent(queryActual)}`);
+    if (jRes.ok) {
+      const jTxt = await jRes.text();
+      if (jTxt && jTxt.length > 100) return `BUSCADOR JINA (${anio}):\n${jTxt.slice(Z0, 4500)}`;
+    }
+  } catch (e) {}
+
+  // 4. Respaldo Final Ilimitado: Google News Chile Nativo
   try {
     const gnHost = ["news", "google", "com"].join(".");
     const rssUrl = `https://${gnHost}/rss/search?q=${encodeURIComponent(queryActual)}&hl=es-419&gl=CL&ceid=CL:es-419`;
-    let xmlTxt = "";
-    if (window.ControlTelefono && window.ControlTelefono.buscarWeb) {
-      xmlTxt = window.ControlTelefono.buscarWeb(rssUrl);
-    } else {
-      xmlTxt = await fetch(`https://${["api", "allorigins", "win"].join(".")}/raw?url=${encodeURIComponent(rssUrl)}`).then(r => r.text());
-    }
+    let xmlTxt = (window.ControlTelefono && window.ControlTelefono.buscarWeb)
+      ? window.ControlTelefono.buscarWeb(rssUrl)
+      : await fetch(`https://${["api", "allorigins", "win"].join(".")}/raw?url=${encodeURIComponent(rssUrl)}`).then(r => r.text());
     if (xmlTxt) {
       const doc = new DOMParser().parseFromString(xmlTxt, "text/xml");
       const items = Array.from(doc.querySelectorAll("item")).slice(Z0, 6);
-      if (items.length) {
-        return items.map(i => `Noticia (${i.querySelector("pubDate")?.textContent || anio}): ${i.querySelector("title")?.textContent}`).join("\n\n");
-      }
+      if (items.length) return items.map(i => `Noticia (${i.querySelector("pubDate")?.textContent || anio}): ${i.querySelector("title")?.textContent}`).join("\n\n");
     }
   } catch (e) {}
 
