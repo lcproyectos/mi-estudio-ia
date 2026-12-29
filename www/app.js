@@ -121,9 +121,11 @@ async function escuchar() {
 }
 
 async function pedirGemini(sys, historial, txt, adjActual) {
-  if (!GEMK || GEMK === "CLAVEGEMINI") throw new Error("Sin clave Gemini");
-  const gHost = ["generativelanguage", "googleapis", "com"].join(".");
-  const url = `https://${gHost}/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMK}`;
+  if (!GEMK || GEMK.includes("CLAVE")) throw new Error("Sin clave Gemini (" + GEMK.slice(0, 5) + ")");
+  const esAQ = GEMK.startsWith("AQ.");
+  const gHost = esAQ ? ["aiplatform", "googleapis", "com"].join(".") : ["generativelanguage", "googleapis", "com"].join(".");
+  const gPath = esAQ ? "/v1/publishers/google/models/gemini-2.5-flash:generateContent" : "/v1beta/models/gemini-2.5-flash:generateContent";
+  const url = `https://${gHost}${gPath}?key=${GEMK}`;
   
   let parts = [{ text: `${sys}\n\nHistorial reciente:\n${historial.slice(1).map(m => m.role + ": " + (typeof m.content === "string" ? m.content : txt)).join("\n")}\n\nUsuario: ${txt}` }];
   if (adjActual?.tipo === "img") {
@@ -218,10 +220,10 @@ async function enviar() {
   try {
     let resp = null;
     if (mSel === "gem") {
-      resp = await pedirGemini(sys, historial, txt, adjActual);
-    } else if (mSel === "groq") {
-      resp = await pedirGroq(historial, esVision);
-    } else if (mSel === "or") {
+resp = await pedirGemini(sys, historial, txt, adjActual);
+} else if (mSel === "groq") {
+resp = await pedirGroq(historial, esVision);
+} else if (mSel === "or") {
 resp = await pedirOpenRouter(historial);
 } else {
 try { resp = await pedirGemini(sys, historial, txt, adjActual); }
